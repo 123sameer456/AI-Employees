@@ -145,28 +145,3 @@ Me simple, **chhotay-chhotay AI Employees** ki list bana raha hon — har ek **e
 
 ---
 
-## 🔥 REALITY CHECK
-
-Agar tum ye **10 AI Employees** bana lo:
-
-* Tum **agency owner ban jao ge**
-* Kaam **system chalay ga**
-* Tum sirf:
-
-  * Final approval
-  * High-value decisions
-  * Client relationship
-
----
-
-## Agla step kya ho?
-
-Agar tum bolo to me:
-
-* ❌ **kis AI Employee se start karo**
-* 🧠 **architecture bna doon (LLM + tools)**
-* 🛠 **step-by-step build plan**
-* 📊 **priority order (ROI based)**
-
-Bas bolo:
-👉 **“pehla AI Employee konsa bnaon?”**
