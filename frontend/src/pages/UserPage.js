@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { getIntegrations, toggleStatus } from '../api/integrations';
 import IntegrationCard from '../components/IntegrationCard';
 import SearchBar from '../components/SearchBar';
+import ConnectModal from '../components/ConnectModal';
 
 function Toast({ message, type, onDone }) {
   useEffect(() => {
@@ -18,6 +19,7 @@ export default function UserPage() {
   const [loading, setLoading] = useState(true);
   const [toggling, setToggling] = useState(false);
   const [toast, setToast] = useState(null);
+  const [connectTarget, setConnectTarget] = useState(null); // holds the item to connect
 
   const notify = (message, type = 'success') => setToast({ message, type });
 
@@ -56,21 +58,45 @@ export default function UserPage() {
   };
 
   const handleToggle = async (id, newStatus) => {
-    setToggling(true);
-    try {
-      await toggleStatus(id, newStatus);
-      const messages = {
-        active: 'Integration enabled and added to Subscribed ✓',
-        deactive: 'Integration unsubscribed.',
-      };
-      notify(messages[newStatus] || 'Status updated.');
-      fetchData();
-    } catch (err) {
-      notify('Failed to update status.', 'error');
-    } finally {
-      setToggling(false);
-    }
-  };
+  // If enabling (enable -> active), show the connect modal first
+  if (newStatus === 'active') {
+    const item = items.find((i) => i.id === id);
+    setConnectTarget(item);   // open connect modal instead
+    return;
+  }
+
+  // For subscribe/unsubscribe (active <-> deactive), proceed directly
+  setToggling(true);
+  try {
+    await toggleStatus(id, newStatus);
+    const messages = {
+      deactive: 'Integration unsubscribed.',
+    };
+    notify(messages[newStatus] || 'Status updated.');
+    fetchData();
+  } catch {
+    notify('Failed to update status.', 'error');
+  } finally {
+    setToggling(false);
+  }
+};
+
+const handleConnect = async () => {
+  if (!connectTarget) return;
+  setConnectTarget(null);     // close modal
+
+  // Now actually toggle the status in DB
+  setToggling(true);
+  try {
+    await toggleStatus(connectTarget.id, 'active');
+    notify('Integration enabled and added to Subscribed ✓');
+    fetchData();
+  } catch {
+    notify('Failed to enable integration.', 'error');
+  } finally {
+    setToggling(false);
+  }
+};
 
   const tabLabels = {
     subscribed: 'Subscribed Integrations',
@@ -151,6 +177,14 @@ export default function UserPage() {
             ))
           )}
         </div>
+      )}
+
+      {connectTarget && (
+        <ConnectModal
+          item={connectTarget}
+          onClose={() => setConnectTarget(null)}
+          onConnect={handleConnect}
+        />
       )}
     </div>
   );
