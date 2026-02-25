@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Integration, AIEmployee
+from .models import Integration, AIEmployee, AITeam
 
 
 @admin.register(Integration)
@@ -26,3 +26,12 @@ class AIEmployeeAdmin(admin.ModelAdmin):
     filter_horizontal = ['integrations']
     readonly_fields = ['created_at', 'updated_at']
     ordering = ['-created_at']
+
+
+@admin.register(AITeam)
+class AITeamAdmin(admin.ModelAdmin):
+    list_display = ['id', 'name', 'team_lead', 'status', 'created_at']
+    list_filter = ['status']
+    search_fields = ['name', 'goal']
+    filter_horizontal = ['members']
+    readonly_fields = ['created_at', 'updated_at']

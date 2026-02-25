@@ -4,6 +4,7 @@ import UserPage from './pages/UserPage';
 import AdminTable from './components/AdminTable';
 import CreateEmployeePage from './pages/CreateEmployeePage';
 import AllEmployeesPage from './pages/AllEmployeesPage';
+import CreateTeamPage from './pages/CreateTeamPage';
 
 export default function App() {
   const [view, setView] = useState('user');
@@ -14,6 +15,7 @@ export default function App() {
       case 'admin':           return <AdminTable />;
       case 'employees':       return <AllEmployeesPage onNavigate={setView} />;
       case 'create-employee': return <CreateEmployeePage onNavigate={setView} />;
+      case 'create-team':     return <CreateTeamPage onNavigate={setView} />;
       default:                return <UserPage />;
     }
   };

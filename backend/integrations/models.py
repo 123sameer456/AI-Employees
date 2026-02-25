@@ -66,3 +66,56 @@ class AIEmployee(models.Model):
 
     def __str__(self):
         return f"{self.name} — {self.job_title}"
+
+
+class AITeam(models.Model):
+    TEAM_STATUS_CHOICES = [
+        ('hired', 'Hired'),
+        ('fired', 'Fired'),
+    ]
+
+    name = models.CharField(max_length=255)
+    goal = models.TextField(help_text='Goal / purpose / focus of the team')
+    team_lead = models.ForeignKey(
+        AIEmployee,
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='led_teams',
+    )
+    members = models.ManyToManyField(
+        AIEmployee,
+        blank=True,
+        related_name='teams',
+    )
+    status = models.CharField(
+        max_length=10, choices=TEAM_STATUS_CHOICES, default='hired'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'ai_teams'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.name
+
+
+class TeamResource(models.Model):
+    RESOURCE_TYPE_CHOICES = [
+        ('file', 'File'),
+        ('url', 'URL'),
+    ]
+
+    team = models.ForeignKey(AITeam, on_delete=models.CASCADE, related_name='resources')
+    resource_type = models.CharField(max_length=10, choices=RESOURCE_TYPE_CHOICES)
+    file = models.FileField(upload_to='team_resources/', blank=True, null=True)
+    url = models.URLField(blank=True, null=True)
+    name = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'team_resources'
+
+    def __str__(self):
+        return f"{self.team.name} — {self.name or self.url or 'file'}"
