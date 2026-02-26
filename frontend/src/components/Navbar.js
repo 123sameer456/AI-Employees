@@ -18,11 +18,22 @@ export default function Navbar({ view, setView }) {
     <nav className="navbar">
       <div className="navbar-brand">Integration<span>Hub</span></div>
       <div className="navbar-links">
+
         <button className={`nav-btn ${view === 'user' ? 'active' : ''}`} onClick={() => handleNav('user')}>
           Integrations
         </button>
+
         <button className={`nav-btn ${view === 'employees' ? 'active' : ''}`} onClick={() => handleNav('employees')}>
           All Employees
+        </button>
+
+        {/* Meeting Room */}
+        <button
+          className={`nav-btn ${view === 'meeting' ? 'active' : ''}`}
+          onClick={() => handleNav('meeting')}
+          style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+        >
+          💬 Meeting
         </button>
 
         {/* Create dropdown */}
@@ -38,7 +49,6 @@ export default function Navbar({ view, setView }) {
 
           {createOpen && (
             <div style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0, background: 'white', border: '1.5px solid var(--color-border)', borderRadius: 12, boxShadow: 'var(--shadow-hover)', minWidth: 210, zIndex: 500, overflow: 'hidden' }}>
-              {/* Create AI Employee */}
               <button
                 onClick={() => handleNav('create-employee')}
                 style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', width: '100%', padding: '0.85rem 1.1rem', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: '0.9rem', fontWeight: 600, color: 'var(--color-heading)', textAlign: 'left', borderBottom: '1px solid var(--color-border)', transition: 'background 0.15s' }}
@@ -51,7 +61,6 @@ export default function Navbar({ view, setView }) {
                   <div style={{ fontSize: '0.75rem', color: 'var(--color-text)', fontWeight: 400 }}>Hire an AI team member</div>
                 </div>
               </button>
-              {/* Create AI Team */}
               <button
                 onClick={() => handleNav('create-team')}
                 style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', width: '100%', padding: '0.85rem 1.1rem', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: '0.9rem', fontWeight: 600, color: 'var(--color-heading)', textAlign: 'left', transition: 'background 0.15s' }}
