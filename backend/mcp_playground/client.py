@@ -1,6 +1,6 @@
 """
 MCP Client — OpenAI Agents SDK + GPT-4o-mini
-Single MCP server: Google Workspace (Sheets + Docs + Drive)
+Single MCP server: Google Workspace (Sheets + Docs + Drive + YouTube)
 Run with: python client.py
 
 Requirements:
@@ -12,13 +12,14 @@ Set your key:
 
 import asyncio
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 from agents import Agent, Runner, ModelSettings
 from agents.mcp import MCPServerStdio
 
 # ── CONFIG ────────────────────────────────────────────────────────────────────
 
-OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+OPENAI_API_KEY = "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"
 if not OPENAI_API_KEY:
     raise ValueError("Set OPENAI_API_KEY environment variable first.")
 
@@ -26,6 +27,15 @@ os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
 
 MODEL         = "gpt-4o-mini"
 SERVER_SCRIPT = "server.py"
+
+# Run input() in a thread so the asyncio event loop + MCP subprocess
+# stdout never interferes with the terminal prompt
+_executor = ThreadPoolExecutor(max_workers=1)
+
+async def async_input(prompt: str) -> str:
+    """Non-blocking input that works safely alongside asyncio + subprocesses."""
+    loop = asyncio.get_event_loop()
+    return await loop.run_in_executor(_executor, lambda: input(prompt))
 
 
 # ── MEMORY ────────────────────────────────────────────────────────────────────
@@ -59,8 +69,11 @@ class ConversationMemory:
 # ── SYSTEM PROMPT ─────────────────────────────────────────────────────────────
 
 BASE_SYSTEM = (
-    "You are a helpful Google Workspace assistant with access to Sheets, Docs, and Drive tools. "
-    "Call one or multiple tools per turn as needed. "
+    "You are a Google Workspace assistant with access to Sheets, Docs, Drive, YouTube, and Gmail. "
+    "You MUST always use the available tools to answer — never guess or respond from memory. "
+    "If the user asks about files, sheets, or docs, always call the appropriate "
+    "drive_*, docs_*, sheets_*, youtube_*, or gmail_* tool first. "
+    "Never say you cannot access something without trying the tool first. "
     "You have memory of this session — recent tool calls are shown below "
     "so you know what was already done."
 )
@@ -85,12 +98,23 @@ async def main():
         print("  ✓ Google Sheets  (sheets_* tools)")
         print("  ✓ Google Docs    (docs_* tools)")
         print("  ✓ Google Drive   (drive_* tools)")
+        print("  ✓ YouTube        (youtube_* tools)")
+        print("  ✓ Gmail          (gmail_* tools)")
         print(f"  ✓ Model: {MODEL}")
         print("Type 'quit' to exit.\n")
 
         while True:
-            user_input = input("You: ").strip()
-            if not user_input or user_input.lower() in ("quit", "exit"):
+            try:
+                user_input = (await async_input("You: ")).strip()
+            except (EOFError, KeyboardInterrupt):
+                print("\nBye!")
+                break
+
+            # Skip blank lines — never exit on empty input
+            if not user_input:
+                continue
+
+            if user_input.lower() in ("quit", "exit"):
                 print("Bye!")
                 break
 
