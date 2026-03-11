@@ -69,7 +69,7 @@ class ConversationMemory:
 # ── SYSTEM PROMPT ─────────────────────────────────────────────────────────────
 
 BASE_SYSTEM = (
-    "You are a Google Workspace assistant with access to Sheets, Docs, Drive, YouTube, Gmail, Google Calendar, and Google Forms. "
+    "You are a Google Workspace assistant with access to Sheets, Docs, Drive, YouTube, Gmail, Google Calendar, Google Forms, and Google Meet. "
     "You MUST always use the available tools to answer — never guess or respond from memory. "
     "Always call the appropriate drive_*, docs_*, sheets_*, youtube_*, gmail_*, or calendar_* tool directly. "
     "Never say you cannot access something without trying the tool first. "
@@ -107,6 +107,7 @@ async def main():
         print("  ✓ Gmail          (gmail_* tools)")
         print("  ✓ Google Calendar (calendar_* tools)")
         print("  ✓ Google Forms    (forms_* tools)")
+        print("  ✓ Google Meet     (meet_* tools)")
         print(f"  ✓ Model: {MODEL}")
         print("Type 'quit' to exit.\n")
 

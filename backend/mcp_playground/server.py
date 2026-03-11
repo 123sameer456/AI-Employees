@@ -39,7 +39,7 @@ from fastmcp import FastMCP
 
 mcp = FastMCP(
     name="google-workspace",
-    instructions="Control Google Sheets, Google Docs, Google Drive, YouTube, Gmail, Google Calendar  and Google Forms."
+    instructions="Control Google Sheets, Google Docs, Google Drive, YouTube, Gmail, Google Calendar, Google Forms and Google Meet."
 )
 
 SCOPES = [
@@ -1510,528 +1510,528 @@ def get_drive_service():
 # #   2. Run calendar_auth.py once to generate tokens\calendar_token.json
 # # ══════════════════════════════════════════════════════════════════════════════
 
-# from datetime import datetime, timedelta
-# from datetime import timezone as _tz
-# import datetime as _dt
+from datetime import datetime, timedelta
+from datetime import timezone as _tz
+import datetime as _dt
 
-# CALENDAR_SCOPES     = ["https://www.googleapis.com/auth/calendar"]
-# CALENDAR_TOKEN_FILE = r"tokens\calendar_token.json"
-
-
-# def get_calendar_creds():
-#     """Separate token for Google Calendar."""
-#     _, _, Credentials, InstalledAppFlow, Request = _lazy_imports()
-#     creds = None
-#     if os.path.exists(CALENDAR_TOKEN_FILE):
-#         creds = Credentials.from_authorized_user_file(CALENDAR_TOKEN_FILE, CALENDAR_SCOPES)
-#     if not creds or not creds.valid:
-#         if creds and creds.expired and creds.refresh_token:
-#             creds.refresh(Request())
-#         else:
-#             flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, CALENDAR_SCOPES)
-#             creds = flow.run_local_server(port=0)
-#         os.makedirs(os.path.dirname(CALENDAR_TOKEN_FILE), exist_ok=True)
-#         with open(CALENDAR_TOKEN_FILE, "w") as f:
-#             f.write(creds.to_json())
-#     return creds
+CALENDAR_SCOPES     = ["https://www.googleapis.com/auth/calendar"]
+CALENDAR_TOKEN_FILE = r"tokens\calendar_token.json"
 
 
-# def get_calendar():
-#     _, build, _, _, _ = _lazy_imports()
-#     return build("calendar", "v3", credentials=get_calendar_creds())
+def get_calendar_creds():
+    """Separate token for Google Calendar."""
+    _, _, Credentials, InstalledAppFlow, Request = _lazy_imports()
+    creds = None
+    if os.path.exists(CALENDAR_TOKEN_FILE):
+        creds = Credentials.from_authorized_user_file(CALENDAR_TOKEN_FILE, CALENDAR_SCOPES)
+    if not creds or not creds.valid:
+        if creds and creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+        else:
+            flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, CALENDAR_SCOPES)
+            creds = flow.run_local_server(port=0)
+        os.makedirs(os.path.dirname(CALENDAR_TOKEN_FILE), exist_ok=True)
+        with open(CALENDAR_TOKEN_FILE, "w") as f:
+            f.write(creds.to_json())
+    return creds
 
 
-# def _utcnow() -> datetime:
-#     """Return current UTC time as aware datetime."""
-#     return datetime.now(_tz.utc)
+def get_calendar():
+    _, build, _, _, _ = _lazy_imports()
+    return build("calendar", "v3", credentials=get_calendar_creds())
 
 
-# def _fmt_event(e: dict) -> dict:
-#     """Normalize a raw Calendar event into a clean dict."""
-#     start = e.get("start", {})
-#     end   = e.get("end", {})
-#     return {
-#         "event_id":    e.get("id", ""),
-#         "title":       e.get("summary", "(no title)"),
-#         "description": e.get("description", ""),
-#         "location":    e.get("location", ""),
-#         "start":       start.get("dateTime") or start.get("date", ""),
-#         "end":         end.get("dateTime")   or end.get("date", ""),
-#         "all_day":     "date" in start and "dateTime" not in start,
-#         "status":      e.get("status", ""),
-#         "organizer":   e.get("organizer", {}).get("email", ""),
-#         "attendees": [
-#             {"email": a.get("email", ""), "status": a.get("responseStatus", "")}
-#             for a in e.get("attendees", [])
-#         ],
-#         "meet_link":  e.get("hangoutLink", ""),
-#         "html_link":  e.get("htmlLink", ""),
-#         "recurrence": e.get("recurrence", []),
-#     }
+def _utcnow() -> datetime:
+    """Return current UTC time as aware datetime."""
+    return datetime.now(_tz.utc)
 
 
-# # ── CALENDARS ─────────────────────────────────────────────────────────────────
-
-# @mcp.tool()
-# def calendar_list_calendars() -> list:
-#     """List all calendars in the user's Google Calendar account."""
-#     response = get_calendar().calendarList().list().execute()
-#     return [
-#         {
-#             "calendar_id": c["id"],
-#             "name":        c.get("summary", ""),
-#             "description": c.get("description", ""),
-#             "timezone":    c.get("timeZone", ""),
-#             "primary":     c.get("primary", False),
-#             "color":       c.get("backgroundColor", ""),
-#         }
-#         for c in response.get("items", [])
-#     ]
-
-
-# @mcp.tool()
-# def calendar_create_calendar(name: str, tz: str = "UTC", description: str = "") -> dict:
-#     """Create a new Google Calendar. tz is timezone string e.g. 'Asia/Karachi'."""
-#     cal = get_calendar().calendars().insert(body={
-#         "summary":     name,
-#         "description": description,
-#         "timeZone":    tz,
-#     }).execute()
-#     return {"calendar_id": cal["id"], "name": cal["summary"], "created": True}
+def _fmt_event(e: dict) -> dict:
+    """Normalize a raw Calendar event into a clean dict."""
+    start = e.get("start", {})
+    end   = e.get("end", {})
+    return {
+        "event_id":    e.get("id", ""),
+        "title":       e.get("summary", "(no title)"),
+        "description": e.get("description", ""),
+        "location":    e.get("location", ""),
+        "start":       start.get("dateTime") or start.get("date", ""),
+        "end":         end.get("dateTime")   or end.get("date", ""),
+        "all_day":     "date" in start and "dateTime" not in start,
+        "status":      e.get("status", ""),
+        "organizer":   e.get("organizer", {}).get("email", ""),
+        "attendees": [
+            {"email": a.get("email", ""), "status": a.get("responseStatus", "")}
+            for a in e.get("attendees", [])
+        ],
+        "meet_link":  e.get("hangoutLink", ""),
+        "html_link":  e.get("htmlLink", ""),
+        "recurrence": e.get("recurrence", []),
+    }
 
 
-# @mcp.tool()
-# def calendar_delete_calendar(calendar_id: str) -> dict:
-#     """Permanently delete a calendar and all its events."""
-#     get_calendar().calendars().delete(calendarId=calendar_id).execute()
-#     return {"deleted": True, "calendar_id": calendar_id}
+# ── CALENDARS ─────────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def calendar_list_calendars() -> list:
+    """List all calendars in the user's Google Calendar account."""
+    response = get_calendar().calendarList().list().execute()
+    return [
+        {
+            "calendar_id": c["id"],
+            "name":        c.get("summary", ""),
+            "description": c.get("description", ""),
+            "timezone":    c.get("timeZone", ""),
+            "primary":     c.get("primary", False),
+            "color":       c.get("backgroundColor", ""),
+        }
+        for c in response.get("items", [])
+    ]
 
 
-# # ── LIST & SEARCH EVENTS ──────────────────────────────────────────────────────
-
-# @mcp.tool()
-# def calendar_list_upcoming_events(
-#     max_results: int = 10,
-#     calendar_id: str = "primary",
-#     days_ahead: int = 7,
-# ) -> list:
-#     """
-#     List upcoming events from a calendar.
-#     calendar_id: 'primary' for main calendar, or a specific calendar ID.
-#     days_ahead: how many days into the future to look (default 7).
-#     """
-#     now   = _utcnow()
-#     until = now + timedelta(days=days_ahead)
-#     result = get_calendar().events().list(
-#         calendarId=calendar_id,
-#         timeMin=now.isoformat(),
-#         timeMax=until.isoformat(),
-#         maxResults=max_results,
-#         singleEvents=True,
-#         orderBy="startTime",
-#     ).execute()
-#     return [_fmt_event(e) for e in result.get("items", [])]
+@mcp.tool()
+def calendar_create_calendar(name: str, tz: str = "UTC", description: str = "") -> dict:
+    """Create a new Google Calendar. tz is timezone string e.g. 'Asia/Karachi'."""
+    cal = get_calendar().calendars().insert(body={
+        "summary":     name,
+        "description": description,
+        "timeZone":    tz,
+    }).execute()
+    return {"calendar_id": cal["id"], "name": cal["summary"], "created": True}
 
 
-# @mcp.tool()
-# def calendar_search_events(
-#     query: str,
-#     max_results: int = 10,
-#     calendar_id: str = "primary",
-# ) -> list:
-#     """Search events by keyword in title or description."""
-#     result = get_calendar().events().list(
-#         calendarId=calendar_id,
-#         q=query,
-#         maxResults=max_results,
-#         singleEvents=True,
-#         orderBy="startTime",
-#         timeMin=_utcnow().isoformat(),
-#     ).execute()
-#     return [_fmt_event(e) for e in result.get("items", [])]
+@mcp.tool()
+def calendar_delete_calendar(calendar_id: str) -> dict:
+    """Permanently delete a calendar and all its events."""
+    get_calendar().calendars().delete(calendarId=calendar_id).execute()
+    return {"deleted": True, "calendar_id": calendar_id}
 
 
-# @mcp.tool()
-# def calendar_list_events_on_date(date: str, calendar_id: str = "primary") -> list:
-#     """
-#     List all events on a specific date.
-#     date: 'YYYY-MM-DD' e.g. '2026-03-15'
-#     """
-#     day_start = datetime.strptime(date, "%Y-%m-%d").replace(tzinfo=_tz.utc)
-#     day_end   = day_start + timedelta(days=1)
-#     result = get_calendar().events().list(
-#         calendarId=calendar_id,
-#         timeMin=day_start.isoformat(),
-#         timeMax=day_end.isoformat(),
-#         singleEvents=True,
-#         orderBy="startTime",
-#     ).execute()
-#     return [_fmt_event(e) for e in result.get("items", [])]
+# ── LIST & SEARCH EVENTS ──────────────────────────────────────────────────────
+
+@mcp.tool()
+def calendar_list_upcoming_events(
+    max_results: int = 10,
+    calendar_id: str = "primary",
+    days_ahead: int = 7,
+) -> list:
+    """
+    List upcoming events from a calendar.
+    calendar_id: 'primary' for main calendar, or a specific calendar ID.
+    days_ahead: how many days into the future to look (default 7).
+    """
+    now   = _utcnow()
+    until = now + timedelta(days=days_ahead)
+    result = get_calendar().events().list(
+        calendarId=calendar_id,
+        timeMin=now.isoformat(),
+        timeMax=until.isoformat(),
+        maxResults=max_results,
+        singleEvents=True,
+        orderBy="startTime",
+    ).execute()
+    return [_fmt_event(e) for e in result.get("items", [])]
 
 
-# @mcp.tool()
-# def calendar_get_event(event_id: str, calendar_id: str = "primary") -> dict:
-#     """Get full details of a specific event by its ID."""
-#     e = get_calendar().events().get(calendarId=calendar_id, eventId=event_id).execute()
-#     return _fmt_event(e)
+@mcp.tool()
+def calendar_search_events(
+    query: str,
+    max_results: int = 10,
+    calendar_id: str = "primary",
+) -> list:
+    """Search events by keyword in title or description."""
+    result = get_calendar().events().list(
+        calendarId=calendar_id,
+        q=query,
+        maxResults=max_results,
+        singleEvents=True,
+        orderBy="startTime",
+        timeMin=_utcnow().isoformat(),
+    ).execute()
+    return [_fmt_event(e) for e in result.get("items", [])]
 
 
-# # ── CREATE & UPDATE EVENTS ────────────────────────────────────────────────────
-
-# @mcp.tool()
-# def calendar_create_event(
-#     title: str,
-#     start_datetime: str,
-#     end_datetime: str,
-#     description: str = "",
-#     location: str = "",
-#     attendees: list = None,
-#     tz: str = "Asia/Karachi",
-#     add_meet_link: bool = False,
-#     calendar_id: str = "primary",
-# ) -> dict:
-#     """
-#     Create a new calendar event.
-#     start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS' e.g. '2026-03-20T14:00:00'
-#     attendees: list of email strings e.g. ['alice@gmail.com', 'bob@gmail.com']
-#     tz: timezone string e.g. 'Asia/Karachi' (default)
-#     add_meet_link: if True, auto-generates a Google Meet link.
-#     """
-#     body = {
-#         "summary":     title,
-#         "description": description,
-#         "location":    location,
-#         "start":       {"dateTime": start_datetime, "timeZone": tz},
-#         "end":         {"dateTime": end_datetime,   "timeZone": tz},
-#     }
-#     if attendees:
-#         body["attendees"] = [{"email": a} for a in attendees]
-#     if add_meet_link:
-#         body["conferenceData"] = {
-#             "createRequest": {
-#                 "requestId": f"meet-{title[:10]}",
-#                 "conferenceSolutionKey": {"type": "hangoutsMeet"},
-#             }
-#         }
-#     event = get_calendar().events().insert(
-#         calendarId=calendar_id,
-#         body=body,
-#         conferenceDataVersion=1 if add_meet_link else 0,
-#         sendUpdates="all" if attendees else "none",
-#     ).execute()
-#     return _fmt_event(event)
+@mcp.tool()
+def calendar_list_events_on_date(date: str, calendar_id: str = "primary") -> list:
+    """
+    List all events on a specific date.
+    date: 'YYYY-MM-DD' e.g. '2026-03-15'
+    """
+    day_start = datetime.strptime(date, "%Y-%m-%d").replace(tzinfo=_tz.utc)
+    day_end   = day_start + timedelta(days=1)
+    result = get_calendar().events().list(
+        calendarId=calendar_id,
+        timeMin=day_start.isoformat(),
+        timeMax=day_end.isoformat(),
+        singleEvents=True,
+        orderBy="startTime",
+    ).execute()
+    return [_fmt_event(e) for e in result.get("items", [])]
 
 
-# @mcp.tool()
-# def calendar_create_all_day_event(
-#     title: str,
-#     date: str,
-#     description: str = "",
-#     location: str = "",
-#     attendees: list = None,
-#     calendar_id: str = "primary",
-# ) -> dict:
-#     """
-#     Create an all-day event.
-#     date: 'YYYY-MM-DD' e.g. '2026-03-20'
-#     """
-#     body = {
-#         "summary":     title,
-#         "description": description,
-#         "location":    location,
-#         "start":       {"date": date},
-#         "end":         {"date": date},
-#     }
-#     if attendees:
-#         body["attendees"] = [{"email": a} for a in attendees]
-#     event = get_calendar().events().insert(
-#         calendarId=calendar_id,
-#         body=body,
-#         sendUpdates="all" if attendees else "none",
-#     ).execute()
-#     return _fmt_event(event)
+@mcp.tool()
+def calendar_get_event(event_id: str, calendar_id: str = "primary") -> dict:
+    """Get full details of a specific event by its ID."""
+    e = get_calendar().events().get(calendarId=calendar_id, eventId=event_id).execute()
+    return _fmt_event(e)
 
 
-# @mcp.tool()
-# def calendar_update_event(
-#     event_id: str,
-#     title: str = None,
-#     start_datetime: str = None,
-#     end_datetime: str = None,
-#     description: str = None,
-#     location: str = None,
-#     tz: str = "Asia/Karachi",
-#     calendar_id: str = "primary",
-# ) -> dict:
-#     """Update an existing event. Only pass the fields you want to change."""
-#     svc     = get_calendar()
-#     current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
-#     if title:        current["summary"]     = title
-#     if description:  current["description"] = description
-#     if location:     current["location"]    = location
-#     if start_datetime:
-#         current["start"] = {"dateTime": start_datetime, "timeZone": tz}
-#     if end_datetime:
-#         current["end"]   = {"dateTime": end_datetime,   "timeZone": tz}
-#     updated = svc.events().update(
-#         calendarId=calendar_id, eventId=event_id, body=current
-#     ).execute()
-#     return _fmt_event(updated)
+# ── CREATE & UPDATE EVENTS ────────────────────────────────────────────────────
+
+@mcp.tool()
+def calendar_create_event(
+    title: str,
+    start_datetime: str,
+    end_datetime: str,
+    description: str = "",
+    location: str = "",
+    attendees: list = None,
+    tz: str = "Asia/Karachi",
+    add_meet_link: bool = False,
+    calendar_id: str = "primary",
+) -> dict:
+    """
+    Create a new calendar event.
+    start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS' e.g. '2026-03-20T14:00:00'
+    attendees: list of email strings e.g. ['alice@gmail.com', 'bob@gmail.com']
+    tz: timezone string e.g. 'Asia/Karachi' (default)
+    add_meet_link: if True, auto-generates a Google Meet link.
+    """
+    body = {
+        "summary":     title,
+        "description": description,
+        "location":    location,
+        "start":       {"dateTime": start_datetime, "timeZone": tz},
+        "end":         {"dateTime": end_datetime,   "timeZone": tz},
+    }
+    if attendees:
+        body["attendees"] = [{"email": a} for a in attendees]
+    if add_meet_link:
+        body["conferenceData"] = {
+            "createRequest": {
+                "requestId": f"meet-{title[:10]}",
+                "conferenceSolutionKey": {"type": "hangoutsMeet"},
+            }
+        }
+    event = get_calendar().events().insert(
+        calendarId=calendar_id,
+        body=body,
+        conferenceDataVersion=1 if add_meet_link else 0,
+        sendUpdates="all" if attendees else "none",
+    ).execute()
+    return _fmt_event(event)
 
 
-# @mcp.tool()
-# def calendar_delete_event(event_id: str, calendar_id: str = "primary") -> dict:
-#     """Delete a calendar event permanently."""
-#     get_calendar().events().delete(calendarId=calendar_id, eventId=event_id).execute()
-#     return {"deleted": True, "event_id": event_id}
+@mcp.tool()
+def calendar_create_all_day_event(
+    title: str,
+    date: str,
+    description: str = "",
+    location: str = "",
+    attendees: list = None,
+    calendar_id: str = "primary",
+) -> dict:
+    """
+    Create an all-day event.
+    date: 'YYYY-MM-DD' e.g. '2026-03-20'
+    """
+    body = {
+        "summary":     title,
+        "description": description,
+        "location":    location,
+        "start":       {"date": date},
+        "end":         {"date": date},
+    }
+    if attendees:
+        body["attendees"] = [{"email": a} for a in attendees]
+    event = get_calendar().events().insert(
+        calendarId=calendar_id,
+        body=body,
+        sendUpdates="all" if attendees else "none",
+    ).execute()
+    return _fmt_event(event)
 
 
-# @mcp.tool()
-# def calendar_cancel_event(event_id: str, calendar_id: str = "primary") -> dict:
-#     """Cancel an event (marks it cancelled but keeps it visible)."""
-#     svc     = get_calendar()
-#     current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
-#     current["status"] = "cancelled"
-#     updated = svc.events().update(
-#         calendarId=calendar_id, eventId=event_id, body=current
-#     ).execute()
-#     return {"cancelled": True, "event_id": event_id, "title": updated.get("summary", "")}
+@mcp.tool()
+def calendar_update_event(
+    event_id: str,
+    title: str = None,
+    start_datetime: str = None,
+    end_datetime: str = None,
+    description: str = None,
+    location: str = None,
+    tz: str = "Asia/Karachi",
+    calendar_id: str = "primary",
+) -> dict:
+    """Update an existing event. Only pass the fields you want to change."""
+    svc     = get_calendar()
+    current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
+    if title:        current["summary"]     = title
+    if description:  current["description"] = description
+    if location:     current["location"]    = location
+    if start_datetime:
+        current["start"] = {"dateTime": start_datetime, "timeZone": tz}
+    if end_datetime:
+        current["end"]   = {"dateTime": end_datetime,   "timeZone": tz}
+    updated = svc.events().update(
+        calendarId=calendar_id, eventId=event_id, body=current
+    ).execute()
+    return _fmt_event(updated)
 
 
-# # ── ATTENDEES ─────────────────────────────────────────────────────────────────
-
-# @mcp.tool()
-# def calendar_invite_attendees(
-#     event_id: str,
-#     emails: list,
-#     calendar_id: str = "primary",
-# ) -> dict:
-#     """Add attendees to an existing event and send them invites."""
-#     svc     = get_calendar()
-#     current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
-#     existing = [a["email"] for a in current.get("attendees", [])]
-#     for email in emails:
-#         if email not in existing:
-#             current.setdefault("attendees", []).append({"email": email})
-#     updated = svc.events().update(
-#         calendarId=calendar_id,
-#         eventId=event_id,
-#         body=current,
-#         sendUpdates="all",
-#     ).execute()
-#     return {
-#         "event_id":        event_id,
-#         "invited":         emails,
-#         "total_attendees": len(updated.get("attendees", [])),
-#     }
+@mcp.tool()
+def calendar_delete_event(event_id: str, calendar_id: str = "primary") -> dict:
+    """Delete a calendar event permanently."""
+    get_calendar().events().delete(calendarId=calendar_id, eventId=event_id).execute()
+    return {"deleted": True, "event_id": event_id}
 
 
-# @mcp.tool()
-# def calendar_remove_attendee(
-#     event_id: str,
-#     email: str,
-#     calendar_id: str = "primary",
-# ) -> dict:
-#     """Remove an attendee from an event."""
-#     svc     = get_calendar()
-#     current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
-#     current["attendees"] = [
-#         a for a in current.get("attendees", []) if a.get("email") != email
-#     ]
-#     svc.events().update(
-#         calendarId=calendar_id, eventId=event_id,
-#         body=current, sendUpdates="all",
-#     ).execute()
-#     return {"removed": True, "email": email, "event_id": event_id}
+@mcp.tool()
+def calendar_cancel_event(event_id: str, calendar_id: str = "primary") -> dict:
+    """Cancel an event (marks it cancelled but keeps it visible)."""
+    svc     = get_calendar()
+    current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
+    current["status"] = "cancelled"
+    updated = svc.events().update(
+        calendarId=calendar_id, eventId=event_id, body=current
+    ).execute()
+    return {"cancelled": True, "event_id": event_id, "title": updated.get("summary", "")}
 
 
-# # ── AVAILABILITY ──────────────────────────────────────────────────────────────
+# ── ATTENDEES ─────────────────────────────────────────────────────────────────
 
-# @mcp.tool()
-# def calendar_check_availability(
-#     emails: list,
-#     start_datetime: str,
-#     end_datetime: str,
-#     tz: str = "Asia/Karachi",
-# ) -> dict:
-#     """
-#     Check if one or more people are free during a time window.
-#     start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS'
-#     Returns busy slots per person.
-#     """
-#     body = {
-#         "timeMin":  start_datetime + "+00:00",
-#         "timeMax":  end_datetime   + "+00:00",
-#         "timeZone": tz,
-#         "items":    [{"id": email} for email in emails],
-#     }
-#     result    = get_calendar().freebusy().query(body=body).execute()
-#     calendars = result.get("calendars", {})
-#     availability = {}
-#     for email in emails:
-#         busy_slots = calendars.get(email, {}).get("busy", [])
-#         availability[email] = {
-#             "is_free":    len(busy_slots) == 0,
-#             "busy_slots": busy_slots,
-#         }
-#     return {
-#         "window_start": start_datetime,
-#         "window_end":   end_datetime,
-#         "availability": availability,
-#     }
+@mcp.tool()
+def calendar_invite_attendees(
+    event_id: str,
+    emails: list,
+    calendar_id: str = "primary",
+) -> dict:
+    """Add attendees to an existing event and send them invites."""
+    svc     = get_calendar()
+    current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
+    existing = [a["email"] for a in current.get("attendees", [])]
+    for email in emails:
+        if email not in existing:
+            current.setdefault("attendees", []).append({"email": email})
+    updated = svc.events().update(
+        calendarId=calendar_id,
+        eventId=event_id,
+        body=current,
+        sendUpdates="all",
+    ).execute()
+    return {
+        "event_id":        event_id,
+        "invited":         emails,
+        "total_attendees": len(updated.get("attendees", [])),
+    }
 
 
-# @mcp.tool()
-# def calendar_find_free_slot(
-#     emails: list,
-#     duration_minutes: int = 60,
-#     search_from: str = None,
-#     search_days: int = 7,
-#     work_hours_start: int = 9,
-#     work_hours_end: int = 18,
-#     tz: str = "Asia/Karachi",
-# ) -> dict:
-#     """
-#     Find the next available time slot when all given people are free.
-#     duration_minutes: length of meeting needed.
-#     search_from: 'YYYY-MM-DDTHH:MM:SS' — defaults to right now.
-#     search_days: how many days ahead to scan.
-#     work_hours_start/end: only suggest slots within working hours (24h format).
-#     """
-#     now      = _utcnow()
-#     start_dt = datetime.strptime(search_from, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=_tz.utc) if search_from else now
-#     end_dt   = start_dt + timedelta(days=search_days)
-
-#     body = {
-#         "timeMin":  start_dt.isoformat(),
-#         "timeMax":  end_dt.isoformat(),
-#         "timeZone": tz,
-#         "items":    [{"id": email} for email in emails],
-#     }
-#     result    = get_calendar().freebusy().query(body=body).execute()
-#     calendars = result.get("calendars", {})
-
-#     all_busy = []
-#     for email in emails:
-#         for slot in calendars.get(email, {}).get("busy", []):
-#             all_busy.append((
-#                 datetime.fromisoformat(slot["start"]),
-#                 datetime.fromisoformat(slot["end"]),
-#             ))
-#     all_busy.sort()
-
-#     duration  = timedelta(minutes=duration_minutes)
-#     candidate = start_dt
-
-#     while candidate < end_dt:
-#         if not (work_hours_start <= candidate.hour < work_hours_end):
-#             if candidate.hour >= work_hours_end:
-#                 candidate = (candidate + timedelta(days=1)).replace(
-#                     hour=work_hours_start, minute=0, second=0, microsecond=0
-#                 )
-#             else:
-#                 candidate = candidate.replace(
-#                     hour=work_hours_start, minute=0, second=0, microsecond=0
-#                 )
-#             continue
-
-#         slot_end = candidate + duration
-#         if slot_end.hour > work_hours_end:
-#             candidate = (candidate + timedelta(days=1)).replace(
-#                 hour=work_hours_start, minute=0, second=0, microsecond=0
-#             )
-#             continue
-
-#         conflict = any(b_start < slot_end and b_end > candidate for b_start, b_end in all_busy)
-#         if not conflict:
-#             return {
-#                 "found":              True,
-#                 "suggested_start":    candidate.isoformat(),
-#                 "suggested_end":      slot_end.isoformat(),
-#                 "duration_minutes":   duration_minutes,
-#                 "all_attendees_free": True,
-#             }
-#         candidate += timedelta(minutes=30)
-
-#     return {"found": False, "message": f"No free slot found in the next {search_days} days"}
+@mcp.tool()
+def calendar_remove_attendee(
+    event_id: str,
+    email: str,
+    calendar_id: str = "primary",
+) -> dict:
+    """Remove an attendee from an event."""
+    svc     = get_calendar()
+    current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
+    current["attendees"] = [
+        a for a in current.get("attendees", []) if a.get("email") != email
+    ]
+    svc.events().update(
+        calendarId=calendar_id, eventId=event_id,
+        body=current, sendUpdates="all",
+    ).execute()
+    return {"removed": True, "email": email, "event_id": event_id}
 
 
-# # ── RECURRING EVENTS ──────────────────────────────────────────────────────────
+# ── AVAILABILITY ──────────────────────────────────────────────────────────────
 
-# @mcp.tool()
-# def calendar_create_recurring_event(
-#     title: str,
-#     start_datetime: str,
-#     end_datetime: str,
-#     recurrence_rule: str,
-#     description: str = "",
-#     location: str = "",
-#     attendees: list = None,
-#     tz: str = "Asia/Karachi",
-#     calendar_id: str = "primary",
-# ) -> dict:
-#     """
-#     Create a recurring calendar event.
-#     recurrence_rule examples:
-#       'RRULE:FREQ=DAILY;COUNT=5'
-#       'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR'
-#       'RRULE:FREQ=MONTHLY;BYMONTHDAY=1'
-#     start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS'
-#     """
-#     body = {
-#         "summary":     title,
-#         "description": description,
-#         "location":    location,
-#         "start":       {"dateTime": start_datetime, "timeZone": tz},
-#         "end":         {"dateTime": end_datetime,   "timeZone": tz},
-#         "recurrence":  [recurrence_rule],
-#     }
-#     if attendees:
-#         body["attendees"] = [{"email": a} for a in attendees]
-#     event = get_calendar().events().insert(
-#         calendarId=calendar_id,
-#         body=body,
-#         sendUpdates="all" if attendees else "none",
-#     ).execute()
-#     return _fmt_event(event)
+@mcp.tool()
+def calendar_check_availability(
+    emails: list,
+    start_datetime: str,
+    end_datetime: str,
+    tz: str = "Asia/Karachi",
+) -> dict:
+    """
+    Check if one or more people are free during a time window.
+    start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS'
+    Returns busy slots per person.
+    """
+    body = {
+        "timeMin":  start_datetime + "+00:00",
+        "timeMax":  end_datetime   + "+00:00",
+        "timeZone": tz,
+        "items":    [{"id": email} for email in emails],
+    }
+    result    = get_calendar().freebusy().query(body=body).execute()
+    calendars = result.get("calendars", {})
+    availability = {}
+    for email in emails:
+        busy_slots = calendars.get(email, {}).get("busy", [])
+        availability[email] = {
+            "is_free":    len(busy_slots) == 0,
+            "busy_slots": busy_slots,
+        }
+    return {
+        "window_start": start_datetime,
+        "window_end":   end_datetime,
+        "availability": availability,
+    }
 
 
-# # ── QUICK HELPERS ─────────────────────────────────────────────────────────────
+@mcp.tool()
+def calendar_find_free_slot(
+    emails: list,
+    duration_minutes: int = 60,
+    search_from: str = None,
+    search_days: int = 7,
+    work_hours_start: int = 9,
+    work_hours_end: int = 18,
+    tz: str = "Asia/Karachi",
+) -> dict:
+    """
+    Find the next available time slot when all given people are free.
+    duration_minutes: length of meeting needed.
+    search_from: 'YYYY-MM-DDTHH:MM:SS' — defaults to right now.
+    search_days: how many days ahead to scan.
+    work_hours_start/end: only suggest slots within working hours (24h format).
+    """
+    now      = _utcnow()
+    start_dt = datetime.strptime(search_from, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=_tz.utc) if search_from else now
+    end_dt   = start_dt + timedelta(days=search_days)
 
-# @mcp.tool()
-# def calendar_get_todays_events(calendar_id: str = "primary") -> list:
-#     """Get all events scheduled for today."""
-#     today = _utcnow().strftime("%Y-%m-%d")
-#     return calendar_list_events_on_date(date=today, calendar_id=calendar_id)
+    body = {
+        "timeMin":  start_dt.isoformat(),
+        "timeMax":  end_dt.isoformat(),
+        "timeZone": tz,
+        "items":    [{"id": email} for email in emails],
+    }
+    result    = get_calendar().freebusy().query(body=body).execute()
+    calendars = result.get("calendars", {})
+
+    all_busy = []
+    for email in emails:
+        for slot in calendars.get(email, {}).get("busy", []):
+            all_busy.append((
+                datetime.fromisoformat(slot["start"]),
+                datetime.fromisoformat(slot["end"]),
+            ))
+    all_busy.sort()
+
+    duration  = timedelta(minutes=duration_minutes)
+    candidate = start_dt
+
+    while candidate < end_dt:
+        if not (work_hours_start <= candidate.hour < work_hours_end):
+            if candidate.hour >= work_hours_end:
+                candidate = (candidate + timedelta(days=1)).replace(
+                    hour=work_hours_start, minute=0, second=0, microsecond=0
+                )
+            else:
+                candidate = candidate.replace(
+                    hour=work_hours_start, minute=0, second=0, microsecond=0
+                )
+            continue
+
+        slot_end = candidate + duration
+        if slot_end.hour > work_hours_end:
+            candidate = (candidate + timedelta(days=1)).replace(
+                hour=work_hours_start, minute=0, second=0, microsecond=0
+            )
+            continue
+
+        conflict = any(b_start < slot_end and b_end > candidate for b_start, b_end in all_busy)
+        if not conflict:
+            return {
+                "found":              True,
+                "suggested_start":    candidate.isoformat(),
+                "suggested_end":      slot_end.isoformat(),
+                "duration_minutes":   duration_minutes,
+                "all_attendees_free": True,
+            }
+        candidate += timedelta(minutes=30)
+
+    return {"found": False, "message": f"No free slot found in the next {search_days} days"}
 
 
-# @mcp.tool()
-# def calendar_get_this_weeks_events(calendar_id: str = "primary") -> list:
-#     """Get all events for the current week (next 7 days)."""
-#     return calendar_list_upcoming_events(max_results=50, calendar_id=calendar_id, days_ahead=7)
+# ── RECURRING EVENTS ──────────────────────────────────────────────────────────
+
+@mcp.tool()
+def calendar_create_recurring_event(
+    title: str,
+    start_datetime: str,
+    end_datetime: str,
+    recurrence_rule: str,
+    description: str = "",
+    location: str = "",
+    attendees: list = None,
+    tz: str = "Asia/Karachi",
+    calendar_id: str = "primary",
+) -> dict:
+    """
+    Create a recurring calendar event.
+    recurrence_rule examples:
+      'RRULE:FREQ=DAILY;COUNT=5'
+      'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR'
+      'RRULE:FREQ=MONTHLY;BYMONTHDAY=1'
+    start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS'
+    """
+    body = {
+        "summary":     title,
+        "description": description,
+        "location":    location,
+        "start":       {"dateTime": start_datetime, "timeZone": tz},
+        "end":         {"dateTime": end_datetime,   "timeZone": tz},
+        "recurrence":  [recurrence_rule],
+    }
+    if attendees:
+        body["attendees"] = [{"email": a} for a in attendees]
+    event = get_calendar().events().insert(
+        calendarId=calendar_id,
+        body=body,
+        sendUpdates="all" if attendees else "none",
+    ).execute()
+    return _fmt_event(event)
 
 
-# @mcp.tool()
-# def calendar_respond_to_event(
-#     event_id: str,
-#     response: str,
-#     calendar_id: str = "primary",
-# ) -> dict:
-#     """
-#     Respond to a calendar event invitation.
-#     response: 'accepted', 'declined', or 'tentative'
-#     """
-#     svc     = get_calendar()
-#     current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
-#     me      = svc.calendars().get(calendarId="primary").execute().get("id", "")
-#     for attendee in current.get("attendees", []):
-#         if attendee.get("email") == me:
-#             attendee["responseStatus"] = response
-#             break
-#     updated = svc.events().update(
-#         calendarId=calendar_id, eventId=event_id, body=current
-#     ).execute()
-#     return {"event_id": event_id, "response": response, "updated": True}
+# ── QUICK HELPERS ─────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def calendar_get_todays_events(calendar_id: str = "primary") -> list:
+    """Get all events scheduled for today."""
+    today = _utcnow().strftime("%Y-%m-%d")
+    return calendar_list_events_on_date(date=today, calendar_id=calendar_id)
+
+
+@mcp.tool()
+def calendar_get_this_weeks_events(calendar_id: str = "primary") -> list:
+    """Get all events for the current week (next 7 days)."""
+    return calendar_list_upcoming_events(max_results=50, calendar_id=calendar_id, days_ahead=7)
+
+
+@mcp.tool()
+def calendar_respond_to_event(
+    event_id: str,
+    response: str,
+    calendar_id: str = "primary",
+) -> dict:
+    """
+    Respond to a calendar event invitation.
+    response: 'accepted', 'declined', or 'tentative'
+    """
+    svc     = get_calendar()
+    current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
+    me      = svc.calendars().get(calendarId="primary").execute().get("id", "")
+    for attendee in current.get("attendees", []):
+        if attendee.get("email") == me:
+            attendee["responseStatus"] = response
+            break
+    updated = svc.events().update(
+        calendarId=calendar_id, eventId=event_id, body=current
+    ).execute()
+    return {"event_id": event_id, "response": response, "updated": True}
 
 # ══════════════════════════════════════════════════════════════════════════════
 # GOOGLE FORMS
@@ -2043,669 +2043,831 @@ def get_drive_service():
 # Note: Google Forms API uses a special discovery URL — we pass it explicitly
 # ══════════════════════════════════════════════════════════════════════════════
 
-FORMS_SCOPES = [
-    "https://www.googleapis.com/auth/forms.body",
-    "https://www.googleapis.com/auth/forms.responses.readonly",
-    "https://www.googleapis.com/auth/drive",
-]
-FORMS_TOKEN_FILE  = r"tokens\forms_token.json"
-FORMS_DISCOVERY   = "https://forms.googleapis.com/$discovery/rest?version=v1"
+# FORMS_SCOPES = [
+#     "https://www.googleapis.com/auth/forms.body",
+#     "https://www.googleapis.com/auth/forms.responses.readonly",
+#     "https://www.googleapis.com/auth/drive",
+# ]
+# FORMS_TOKEN_FILE  = r"tokens\forms_token.json"
+# FORMS_DISCOVERY   = "https://forms.googleapis.com/$discovery/rest?version=v1"
 
 
-def get_forms_creds():
-    """Separate token for Google Forms."""
-    _, _, Credentials, InstalledAppFlow, Request = _lazy_imports()
-    creds = None
-    if os.path.exists(FORMS_TOKEN_FILE):
-        creds = Credentials.from_authorized_user_file(FORMS_TOKEN_FILE, FORMS_SCOPES)
-    if not creds or not creds.valid:
-        if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
-        else:
-            flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, FORMS_SCOPES)
-            creds = flow.run_local_server(port=0)
-        os.makedirs(os.path.dirname(FORMS_TOKEN_FILE), exist_ok=True)
-        with open(FORMS_TOKEN_FILE, "w") as f:
-            f.write(creds.to_json())
-    return creds
+# def get_forms_creds():
+#     """Separate token for Google Forms."""
+#     _, _, Credentials, InstalledAppFlow, Request = _lazy_imports()
+#     creds = None
+#     if os.path.exists(FORMS_TOKEN_FILE):
+#         creds = Credentials.from_authorized_user_file(FORMS_TOKEN_FILE, FORMS_SCOPES)
+#     if not creds or not creds.valid:
+#         if creds and creds.expired and creds.refresh_token:
+#             creds.refresh(Request())
+#         else:
+#             flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, FORMS_SCOPES)
+#             creds = flow.run_local_server(port=0)
+#         os.makedirs(os.path.dirname(FORMS_TOKEN_FILE), exist_ok=True)
+#         with open(FORMS_TOKEN_FILE, "w") as f:
+#             f.write(creds.to_json())
+#     return creds
 
 
-def get_forms():
-    """Return Google Forms API service client."""
-    _, build, _, _, _ = _lazy_imports()
-    return build(
-        "forms", "v1",
-        credentials=get_forms_creds(),
-        discoveryServiceUrl=FORMS_DISCOVERY,
-        static_discovery=False,
-    )
+# def get_forms():
+#     """Return Google Forms API service client."""
+#     _, build, _, _, _ = _lazy_imports()
+#     return build(
+#         "forms", "v1",
+#         credentials=get_forms_creds(),
+#         discoveryServiceUrl=FORMS_DISCOVERY,
+#         static_discovery=False,
+#     )
 
 
-def _fmt_form(f: dict) -> dict:
-    """Normalize a raw form object into a clean summary dict."""
-    return {
-        "form_id":      f.get("formId", ""),
-        "title":        f.get("info", {}).get("title", ""),
-        "description":  f.get("info", {}).get("description", ""),
-        "is_quiz":      f.get("settings", {}).get("quizSettings", {}).get("isQuiz", False),
-        "item_count":   len(f.get("items", [])),
-        "responder_url": f.get("responderUri", ""),
-        "edit_url":     f.get("info", {}).get("documentTitle", ""),
-    }
+# def _fmt_form(f: dict) -> dict:
+#     """Normalize a raw form object into a clean summary dict."""
+#     return {
+#         "form_id":      f.get("formId", ""),
+#         "title":        f.get("info", {}).get("title", ""),
+#         "description":  f.get("info", {}).get("description", ""),
+#         "is_quiz":      f.get("settings", {}).get("quizSettings", {}).get("isQuiz", False),
+#         "item_count":   len(f.get("items", [])),
+#         "responder_url": f.get("responderUri", ""),
+#         "edit_url":     f.get("info", {}).get("documentTitle", ""),
+#     }
 
 
-# ── FORM MANAGEMENT ───────────────────────────────────────────────────────────
+# # ── FORM MANAGEMENT ───────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def forms_create(title: str, description: str = "") -> dict:
+#     """
+#     Create a new blank Google Form.
+#     Returns form_id and responder_url (shareable link for respondents).
+#     """
+#     svc    = get_forms()
+#     result = svc.forms().create(body={"info": {"title": title}}).execute()
+#     form_id = result["formId"]
+
+#     # Add description via batchUpdate if provided
+#     if description:
+#         svc.forms().batchUpdate(
+#             formId=form_id,
+#             body={"requests": [{
+#                 "updateFormInfo": {
+#                     "info": {"description": description},
+#                     "updateMask": "description",
+#                 }
+#             }]}
+#         ).execute()
+
+#     form = svc.forms().get(formId=form_id).execute()
+#     return {
+#         "form_id":       form_id,
+#         "title":         title,
+#         "description":   description,
+#         "responder_url": form.get("responderUri", ""),
+#         "edit_url":      f"https://docs.google.com/forms/d/{form_id}/edit",
+#     }
+
+
+# @mcp.tool()
+# def forms_create_quiz(title: str, description: str = "") -> dict:
+#     """
+#     Create a new Google Form configured as a Quiz (auto-grading enabled).
+#     """
+#     svc     = get_forms()
+#     result  = svc.forms().create(body={"info": {"title": title}}).execute()
+#     form_id = result["formId"]
+
+#     requests = [
+#         {"updateSettings": {
+#             "settings": {"quizSettings": {"isQuiz": True}},
+#             "updateMask": "quizSettings.isQuiz",
+#         }}
+#     ]
+#     if description:
+#         requests.append({
+#             "updateFormInfo": {
+#                 "info": {"description": description},
+#                 "updateMask": "description",
+#             }
+#         })
+
+#     svc.forms().batchUpdate(formId=form_id, body={"requests": requests}).execute()
+#     form = svc.forms().get(formId=form_id).execute()
+#     return {
+#         "form_id":       form_id,
+#         "title":         title,
+#         "is_quiz":       True,
+#         "responder_url": form.get("responderUri", ""),
+#         "edit_url":      f"https://docs.google.com/forms/d/{form_id}/edit",
+#     }
+
+
+# @mcp.tool()
+# def forms_get(form_id: str) -> dict:
+#     """Get full details of a form including all questions."""
+#     svc  = get_forms()
+#     form = svc.forms().get(formId=form_id).execute()
+#     items = []
+#     for item in form.get("items", []):
+#         entry = {
+#             "item_id": item.get("itemId", ""),
+#             "title":   item.get("title", ""),
+#             "type":    "unknown",
+#         }
+#         if "questionItem" in item:
+#             q = item["questionItem"]["question"]
+#             if "choiceQuestion" in q:
+#                 entry["type"]    = q["choiceQuestion"]["type"].lower()   # radio/checkbox/drop_down
+#                 entry["options"] = [o["value"] for o in q["choiceQuestion"].get("options", [])]
+#             elif "textQuestion" in q:
+#                 entry["type"] = "paragraph" if q["textQuestion"].get("paragraph") else "short_answer"
+#             elif "scaleQuestion" in q:
+#                 entry["type"] = "scale"
+#                 entry["low"]  = q["scaleQuestion"].get("low", 1)
+#                 entry["high"] = q["scaleQuestion"].get("high", 5)
+#             elif "dateQuestion" in q:
+#                 entry["type"] = "date"
+#             elif "timeQuestion" in q:
+#                 entry["type"] = "time"
+#             entry["required"] = q.get("required", False)
+#         elif "pageBreakItem" in item:
+#             entry["type"] = "page_break"
+#         elif "textItem" in item:
+#             entry["type"] = "text_block"
+#         items.append(entry)
+
+#     return {
+#         "form_id":       form.get("formId", ""),
+#         "title":         form.get("info", {}).get("title", ""),
+#         "description":   form.get("info", {}).get("description", ""),
+#         "is_quiz":       form.get("settings", {}).get("quizSettings", {}).get("isQuiz", False),
+#         "responder_url": form.get("responderUri", ""),
+#         "edit_url":      f"https://docs.google.com/forms/d/{form_id}/edit",
+#         "items":         items,
+#     }
+
+
+# @mcp.tool()
+# def forms_list(max_results: int = 20) -> list:
+#     """List all Google Forms in the user's Drive."""
+#     _, drive_build, _, _, _ = _lazy_imports()
+#     drive = get_drive_service()
+#     results = drive.files().list(
+#         q="mimeType='application/vnd.google-apps.form' and trashed=false",
+#         pageSize=max_results,
+#         fields="files(id, name, modifiedTime)",
+#     ).execute()
+#     return [
+#         {"form_id": f["id"], "title": f["name"], "modified": f.get("modifiedTime", "")}
+#         for f in results.get("files", [])
+#     ]
+
+
+# @mcp.tool()
+# def forms_delete(form_id: str) -> dict:
+#     """Delete a Google Form permanently (uses Drive API)."""
+#     get_drive_service().files().delete(fileId=form_id).execute()
+#     return {"deleted": True, "form_id": form_id}
+
+
+# @mcp.tool()
+# def forms_update_info(form_id: str, title: str = None, description: str = None) -> dict:
+#     """Update a form's title and/or description."""
+#     info        = {}
+#     update_mask = []
+#     if title:
+#         info["title"]       = title
+#         update_mask.append("title")
+#     if description:
+#         info["description"] = description
+#         update_mask.append("description")
+#     if not info:
+#         return {"updated": False, "reason": "No fields to update"}
+
+#     get_forms().forms().batchUpdate(
+#         formId=form_id,
+#         body={"requests": [{
+#             "updateFormInfo": {
+#                 "info":       info,
+#                 "updateMask": ",".join(update_mask),
+#             }
+#         }]}
+#     ).execute()
+#     return {"updated": True, "form_id": form_id, "info": info}
+
+
+# # ── ADD QUESTIONS ─────────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def forms_add_short_answer(
+#     form_id: str,
+#     question: str,
+#     required: bool = False,
+#     index: int = 0,
+# ) -> dict:
+#     """Add a short answer (single-line text) question to a form."""
+#     get_forms().forms().batchUpdate(
+#         formId=form_id,
+#         body={"requests": [{
+#             "createItem": {
+#                 "item": {
+#                     "title": question,
+#                     "questionItem": {
+#                         "question": {
+#                             "required":     required,
+#                             "textQuestion": {"paragraph": False},
+#                         }
+#                     },
+#                 },
+#                 "location": {"index": index},
+#             }
+#         }]}
+#     ).execute()
+#     return {"added": True, "type": "short_answer", "question": question}
+
+
+# @mcp.tool()
+# def forms_add_paragraph(
+#     form_id: str,
+#     question: str,
+#     required: bool = False,
+#     index: int = 0,
+# ) -> dict:
+#     """Add a paragraph (multi-line text) question to a form."""
+#     get_forms().forms().batchUpdate(
+#         formId=form_id,
+#         body={"requests": [{
+#             "createItem": {
+#                 "item": {
+#                     "title": question,
+#                     "questionItem": {
+#                         "question": {
+#                             "required":     required,
+#                             "textQuestion": {"paragraph": True},
+#                         }
+#                     },
+#                 },
+#                 "location": {"index": index},
+#             }
+#         }]}
+#     ).execute()
+#     return {"added": True, "type": "paragraph", "question": question}
+
+
+# @mcp.tool()
+# def forms_add_multiple_choice(
+#     form_id: str,
+#     question: str,
+#     options: list,
+#     required: bool = False,
+#     index: int = 0,
+# ) -> dict:
+#     """
+#     Add a multiple choice (radio) question to a form.
+#     options: list of strings e.g. ['Option A', 'Option B', 'Option C']
+#     """
+#     get_forms().forms().batchUpdate(
+#         formId=form_id,
+#         body={"requests": [{
+#             "createItem": {
+#                 "item": {
+#                     "title": question,
+#                     "questionItem": {
+#                         "question": {
+#                             "required": required,
+#                             "choiceQuestion": {
+#                                 "type":    "RADIO",
+#                                 "options": [{"value": o} for o in options],
+#                             },
+#                         }
+#                     },
+#                 },
+#                 "location": {"index": index},
+#             }
+#         }]}
+#     ).execute()
+#     return {"added": True, "type": "multiple_choice", "question": question, "options": options}
+
+
+# @mcp.tool()
+# def forms_add_checkbox(
+#     form_id: str,
+#     question: str,
+#     options: list,
+#     required: bool = False,
+#     index: int = 0,
+# ) -> dict:
+#     """
+#     Add a checkbox (multi-select) question to a form.
+#     options: list of strings e.g. ['Option A', 'Option B', 'Option C']
+#     """
+#     get_forms().forms().batchUpdate(
+#         formId=form_id,
+#         body={"requests": [{
+#             "createItem": {
+#                 "item": {
+#                     "title": question,
+#                     "questionItem": {
+#                         "question": {
+#                             "required": required,
+#                             "choiceQuestion": {
+#                                 "type":    "CHECKBOX",
+#                                 "options": [{"value": o} for o in options],
+#                             },
+#                         }
+#                     },
+#                 },
+#                 "location": {"index": index},
+#             }
+#         }]}
+#     ).execute()
+#     return {"added": True, "type": "checkbox", "question": question, "options": options}
+
+
+# @mcp.tool()
+# def forms_add_dropdown(
+#     form_id: str,
+#     question: str,
+#     options: list,
+#     required: bool = False,
+#     index: int = 0,
+# ) -> dict:
+#     """
+#     Add a dropdown question to a form.
+#     options: list of strings e.g. ['Option A', 'Option B', 'Option C']
+#     """
+#     get_forms().forms().batchUpdate(
+#         formId=form_id,
+#         body={"requests": [{
+#             "createItem": {
+#                 "item": {
+#                     "title": question,
+#                     "questionItem": {
+#                         "question": {
+#                             "required": required,
+#                             "choiceQuestion": {
+#                                 "type":    "DROP_DOWN",
+#                                 "options": [{"value": o} for o in options],
+#                             },
+#                         }
+#                     },
+#                 },
+#                 "location": {"index": index},
+#             }
+#         }]}
+#     ).execute()
+#     return {"added": True, "type": "dropdown", "question": question, "options": options}
+
+
+# @mcp.tool()
+# def forms_add_scale(
+#     form_id: str,
+#     question: str,
+#     low: int = 1,
+#     high: int = 5,
+#     low_label: str = "",
+#     high_label: str = "",
+#     required: bool = False,
+#     index: int = 0,
+# ) -> dict:
+#     """
+#     Add a linear scale question to a form.
+#     low/high: numeric range e.g. 1 to 5 or 0 to 10
+#     low_label/high_label: optional labels for ends of the scale
+#     """
+#     scale = {"low": low, "high": high}
+#     if low_label:  scale["lowLabel"]  = low_label
+#     if high_label: scale["highLabel"] = high_label
+
+#     get_forms().forms().batchUpdate(
+#         formId=form_id,
+#         body={"requests": [{
+#             "createItem": {
+#                 "item": {
+#                     "title": question,
+#                     "questionItem": {
+#                         "question": {
+#                             "required":      required,
+#                             "scaleQuestion": scale,
+#                         }
+#                     },
+#                 },
+#                 "location": {"index": index},
+#             }
+#         }]}
+#     ).execute()
+#     return {"added": True, "type": "scale", "question": question, "range": f"{low}-{high}"}
+
+
+# @mcp.tool()
+# def forms_add_date(
+#     form_id: str,
+#     question: str,
+#     include_time: bool = False,
+#     required: bool = False,
+#     index: int = 0,
+# ) -> dict:
+#     """Add a date (and optionally time) question to a form."""
+#     get_forms().forms().batchUpdate(
+#         formId=form_id,
+#         body={"requests": [{
+#             "createItem": {
+#                 "item": {
+#                     "title": question,
+#                     "questionItem": {
+#                         "question": {
+#                             "required":     required,
+#                             "dateQuestion": {"includeTime": include_time, "includeYear": True},
+#                         }
+#                     },
+#                 },
+#                 "location": {"index": index},
+#             }
+#         }]}
+#     ).execute()
+#     return {"added": True, "type": "date", "question": question}
+
+
+# @mcp.tool()
+# def forms_add_section(
+#     form_id: str,
+#     title: str,
+#     description: str = "",
+#     index: int = 0,
+# ) -> dict:
+#     """Add a section header / page break to organize a form into sections."""
+#     get_forms().forms().batchUpdate(
+#         formId=form_id,
+#         body={"requests": [{
+#             "createItem": {
+#                 "item": {
+#                     "title":         title,
+#                     "description":   description,
+#                     "pageBreakItem": {},
+#                 },
+#                 "location": {"index": index},
+#             }
+#         }]}
+#     ).execute()
+#     return {"added": True, "type": "section", "title": title}
+
+
+# @mcp.tool()
+# def forms_add_text_block(
+#     form_id: str,
+#     text: str,
+#     index: int = 0,
+# ) -> dict:
+#     """Add a static text block (instructions, labels) to a form."""
+#     get_forms().forms().batchUpdate(
+#         formId=form_id,
+#         body={"requests": [{
+#             "createItem": {
+#                 "item": {
+#                     "title":    text,
+#                     "textItem": {},
+#                 },
+#                 "location": {"index": index},
+#             }
+#         }]}
+#     ).execute()
+#     return {"added": True, "type": "text_block", "text": text}
+
+
+# # ── UPDATE / DELETE QUESTIONS ─────────────────────────────────────────────────
+
+# @mcp.tool()
+# def forms_update_question(
+#     form_id: str,
+#     item_id: str,
+#     new_title: str = None,
+#     new_options: list = None,
+#     required: bool = None,
+# ) -> dict:
+#     """
+#     Update an existing question's title, options, or required flag.
+#     item_id: get this from forms_get().
+#     """
+#     svc  = get_forms()
+#     form = svc.forms().get(formId=form_id).execute()
+
+#     # Find current item
+#     current_item = next((i for i in form.get("items", []) if i.get("itemId") == item_id), None)
+#     if not current_item:
+#         return {"error": f"Item {item_id} not found in form {form_id}"}
+
+#     update_mask_parts = []
+#     if new_title:
+#         current_item["title"] = new_title
+#         update_mask_parts.append("title")
+
+#     if "questionItem" in current_item:
+#         q = current_item["questionItem"]["question"]
+#         if required is not None:
+#             q["required"] = required
+#             update_mask_parts.append("questionItem.question.required")
+#         if new_options and "choiceQuestion" in q:
+#             q["choiceQuestion"]["options"] = [{"value": o} for o in new_options]
+#             update_mask_parts.append("questionItem.question.choiceQuestion.options")
+
+#     svc.forms().batchUpdate(
+#         formId=form_id,
+#         body={"requests": [{
+#             "updateItem": {
+#                 "item":       current_item,
+#                 "location":   {"index": next(
+#                     i for i, x in enumerate(form.get("items", [])) if x.get("itemId") == item_id
+#                 )},
+#                 "updateMask": ",".join(update_mask_parts) or "title",
+#             }
+#         }]}
+#     ).execute()
+#     return {"updated": True, "item_id": item_id}
+
+
+# @mcp.tool()
+# def forms_delete_question(form_id: str, item_id: str) -> dict:
+#     """Delete a question/item from a form by its item ID."""
+#     get_forms().forms().batchUpdate(
+#         formId=form_id,
+#         body={"requests": [{"deleteItem": {"location": {"itemId": item_id}}}]}
+#     ).execute()
+#     return {"deleted": True, "item_id": item_id, "form_id": form_id}
+
+
+# # ── RESPONSES ─────────────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def forms_list_responses(form_id: str, max_results: int = 50) -> dict:
+#     """
+#     List all responses submitted to a form.
+#     Returns response count and each response with answer values.
+#     """
+#     svc      = get_forms()
+#     form     = svc.forms().get(formId=form_id).execute()
+#     result   = svc.forms().responses().list(formId=form_id, pageSize=max_results).execute()
+#     responses = result.get("responses", [])
+
+#     # Build question ID → title map for readable output
+#     q_map = {}
+#     for item in form.get("items", []):
+#         if "questionItem" in item:
+#             q_id = item["questionItem"]["question"].get("questionId", "")
+#             q_map[q_id] = item.get("title", q_id)
+
+#     parsed = []
+#     for resp in responses:
+#         answers = {}
+#         for q_id, ans in resp.get("answers", {}).items():
+#             label = q_map.get(q_id, q_id)
+#             text_answers = ans.get("textAnswers", {}).get("answers", [])
+#             answers[label] = [a.get("value", "") for a in text_answers]
+#         parsed.append({
+#             "response_id":  resp.get("responseId", ""),
+#             "submitted_at": resp.get("createTime", ""),
+#             "answers":      answers,
+#         })
+
+#     return {
+#         "form_id":        form_id,
+#         "form_title":     form.get("info", {}).get("title", ""),
+#         "response_count": len(parsed),
+#         "responses":      parsed,
+#     }
+
+
+# @mcp.tool()
+# def forms_get_response(form_id: str, response_id: str) -> dict:
+#     """Get a single response by its response ID."""
+#     svc    = get_forms()
+#     form   = svc.forms().get(formId=form_id).execute()
+#     resp   = svc.forms().responses().get(formId=form_id, responseId=response_id).execute()
+
+#     q_map = {}
+#     for item in form.get("items", []):
+#         if "questionItem" in item:
+#             q_id = item["questionItem"]["question"].get("questionId", "")
+#             q_map[q_id] = item.get("title", q_id)
+
+#     answers = {}
+#     for q_id, ans in resp.get("answers", {}).items():
+#         label = q_map.get(q_id, q_id)
+#         text_answers = ans.get("textAnswers", {}).get("answers", [])
+#         answers[label] = [a.get("value", "") for a in text_answers]
+
+#     return {
+#         "response_id":  resp.get("responseId", ""),
+#         "submitted_at": resp.get("createTime", ""),
+#         "answers":      answers,
+#     }
+
+
+# @mcp.tool()
+# def forms_get_response_summary(form_id: str) -> dict:
+#     """
+#     Get a summary of all responses: how many people answered each option
+#     for choice questions, and all text answers for open questions.
+#     """
+#     svc      = get_forms()
+#     form     = svc.forms().get(formId=form_id).execute()
+#     result   = svc.forms().responses().list(formId=form_id).execute()
+#     responses = result.get("responses", [])
+
+#     q_map    = {}
+#     q_types  = {}
+#     for item in form.get("items", []):
+#         if "questionItem" in item:
+#             q     = item["questionItem"]["question"]
+#             q_id  = q.get("questionId", "")
+#             title = item.get("title", q_id)
+#             q_map[q_id]   = title
+#             if "choiceQuestion" in q:
+#                 q_types[q_id] = "choice"
+#             else:
+#                 q_types[q_id] = "text"
+
+#     summary = {q_map[qid]: {} if q_types[qid] == "choice" else [] for qid in q_map}
+
+#     for resp in responses:
+#         for q_id, ans in resp.get("answers", {}).items():
+#             label = q_map.get(q_id, q_id)
+#             if label not in summary:
+#                 continue
+#             text_answers = [a.get("value", "") for a in ans.get("textAnswers", {}).get("answers", [])]
+#             if q_types.get(q_id) == "choice":
+#                 for val in text_answers:
+#                     summary[label][val] = summary[label].get(val, 0) + 1
+#             else:
+#                 summary[label].extend(text_answers)
+
+#     return {
+#         "form_id":        form_id,
+#         "form_title":     form.get("info", {}).get("title", ""),
+#         "response_count": len(responses),
+#         "summary":        summary,
+#     }
+
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# GOOGLE MEET (via Calendar API)
+# ══════════════════════════════════════════════════════════════════════════════
+# No extra setup needed — uses your existing calendar_token.json
+# ══════════════════════════════════════════════════════════════════════════════
 
 @mcp.tool()
-def forms_create(title: str, description: str = "") -> dict:
-    """
-    Create a new blank Google Form.
-    Returns form_id and responder_url (shareable link for respondents).
-    """
-    svc    = get_forms()
-    result = svc.forms().create(body={"info": {"title": title}}).execute()
-    form_id = result["formId"]
-
-    # Add description via batchUpdate if provided
-    if description:
-        svc.forms().batchUpdate(
-            formId=form_id,
-            body={"requests": [{
-                "updateFormInfo": {
-                    "info": {"description": description},
-                    "updateMask": "description",
-                }
-            }]}
-        ).execute()
-
-    form = svc.forms().get(formId=form_id).execute()
-    return {
-        "form_id":       form_id,
-        "title":         title,
-        "description":   description,
-        "responder_url": form.get("responderUri", ""),
-        "edit_url":      f"https://docs.google.com/forms/d/{form_id}/edit",
-    }
-
-
-@mcp.tool()
-def forms_create_quiz(title: str, description: str = "") -> dict:
-    """
-    Create a new Google Form configured as a Quiz (auto-grading enabled).
-    """
-    svc     = get_forms()
-    result  = svc.forms().create(body={"info": {"title": title}}).execute()
-    form_id = result["formId"]
-
-    requests = [
-        {"updateSettings": {
-            "settings": {"quizSettings": {"isQuiz": True}},
-            "updateMask": "quizSettings.isQuiz",
-        }}
-    ]
-    if description:
-        requests.append({
-            "updateFormInfo": {
-                "info": {"description": description},
-                "updateMask": "description",
-            }
-        })
-
-    svc.forms().batchUpdate(formId=form_id, body={"requests": requests}).execute()
-    form = svc.forms().get(formId=form_id).execute()
-    return {
-        "form_id":       form_id,
-        "title":         title,
-        "is_quiz":       True,
-        "responder_url": form.get("responderUri", ""),
-        "edit_url":      f"https://docs.google.com/forms/d/{form_id}/edit",
-    }
-
-
-@mcp.tool()
-def forms_get(form_id: str) -> dict:
-    """Get full details of a form including all questions."""
-    svc  = get_forms()
-    form = svc.forms().get(formId=form_id).execute()
-    items = []
-    for item in form.get("items", []):
-        entry = {
-            "item_id": item.get("itemId", ""),
-            "title":   item.get("title", ""),
-            "type":    "unknown",
-        }
-        if "questionItem" in item:
-            q = item["questionItem"]["question"]
-            if "choiceQuestion" in q:
-                entry["type"]    = q["choiceQuestion"]["type"].lower()   # radio/checkbox/drop_down
-                entry["options"] = [o["value"] for o in q["choiceQuestion"].get("options", [])]
-            elif "textQuestion" in q:
-                entry["type"] = "paragraph" if q["textQuestion"].get("paragraph") else "short_answer"
-            elif "scaleQuestion" in q:
-                entry["type"] = "scale"
-                entry["low"]  = q["scaleQuestion"].get("low", 1)
-                entry["high"] = q["scaleQuestion"].get("high", 5)
-            elif "dateQuestion" in q:
-                entry["type"] = "date"
-            elif "timeQuestion" in q:
-                entry["type"] = "time"
-            entry["required"] = q.get("required", False)
-        elif "pageBreakItem" in item:
-            entry["type"] = "page_break"
-        elif "textItem" in item:
-            entry["type"] = "text_block"
-        items.append(entry)
-
-    return {
-        "form_id":       form.get("formId", ""),
-        "title":         form.get("info", {}).get("title", ""),
-        "description":   form.get("info", {}).get("description", ""),
-        "is_quiz":       form.get("settings", {}).get("quizSettings", {}).get("isQuiz", False),
-        "responder_url": form.get("responderUri", ""),
-        "edit_url":      f"https://docs.google.com/forms/d/{form_id}/edit",
-        "items":         items,
-    }
-
-
-@mcp.tool()
-def forms_list(max_results: int = 20) -> list:
-    """List all Google Forms in the user's Drive."""
-    _, drive_build, _, _, _ = _lazy_imports()
-    drive = get_drive_service()
-    results = drive.files().list(
-        q="mimeType='application/vnd.google-apps.form' and trashed=false",
-        pageSize=max_results,
-        fields="files(id, name, modifiedTime)",
-    ).execute()
-    return [
-        {"form_id": f["id"], "title": f["name"], "modified": f.get("modifiedTime", "")}
-        for f in results.get("files", [])
-    ]
-
-
-@mcp.tool()
-def forms_delete(form_id: str) -> dict:
-    """Delete a Google Form permanently (uses Drive API)."""
-    get_drive_service().files().delete(fileId=form_id).execute()
-    return {"deleted": True, "form_id": form_id}
-
-
-@mcp.tool()
-def forms_update_info(form_id: str, title: str = None, description: str = None) -> dict:
-    """Update a form's title and/or description."""
-    info        = {}
-    update_mask = []
-    if title:
-        info["title"]       = title
-        update_mask.append("title")
-    if description:
-        info["description"] = description
-        update_mask.append("description")
-    if not info:
-        return {"updated": False, "reason": "No fields to update"}
-
-    get_forms().forms().batchUpdate(
-        formId=form_id,
-        body={"requests": [{
-            "updateFormInfo": {
-                "info":       info,
-                "updateMask": ",".join(update_mask),
-            }
-        }]}
-    ).execute()
-    return {"updated": True, "form_id": form_id, "info": info}
-
-
-# ── ADD QUESTIONS ─────────────────────────────────────────────────────────────
-
-@mcp.tool()
-def forms_add_short_answer(
-    form_id: str,
-    question: str,
-    required: bool = False,
-    index: int = 0,
-) -> dict:
-    """Add a short answer (single-line text) question to a form."""
-    get_forms().forms().batchUpdate(
-        formId=form_id,
-        body={"requests": [{
-            "createItem": {
-                "item": {
-                    "title": question,
-                    "questionItem": {
-                        "question": {
-                            "required":     required,
-                            "textQuestion": {"paragraph": False},
-                        }
-                    },
-                },
-                "location": {"index": index},
-            }
-        }]}
-    ).execute()
-    return {"added": True, "type": "short_answer", "question": question}
-
-
-@mcp.tool()
-def forms_add_paragraph(
-    form_id: str,
-    question: str,
-    required: bool = False,
-    index: int = 0,
-) -> dict:
-    """Add a paragraph (multi-line text) question to a form."""
-    get_forms().forms().batchUpdate(
-        formId=form_id,
-        body={"requests": [{
-            "createItem": {
-                "item": {
-                    "title": question,
-                    "questionItem": {
-                        "question": {
-                            "required":     required,
-                            "textQuestion": {"paragraph": True},
-                        }
-                    },
-                },
-                "location": {"index": index},
-            }
-        }]}
-    ).execute()
-    return {"added": True, "type": "paragraph", "question": question}
-
-
-@mcp.tool()
-def forms_add_multiple_choice(
-    form_id: str,
-    question: str,
-    options: list,
-    required: bool = False,
-    index: int = 0,
-) -> dict:
-    """
-    Add a multiple choice (radio) question to a form.
-    options: list of strings e.g. ['Option A', 'Option B', 'Option C']
-    """
-    get_forms().forms().batchUpdate(
-        formId=form_id,
-        body={"requests": [{
-            "createItem": {
-                "item": {
-                    "title": question,
-                    "questionItem": {
-                        "question": {
-                            "required": required,
-                            "choiceQuestion": {
-                                "type":    "RADIO",
-                                "options": [{"value": o} for o in options],
-                            },
-                        }
-                    },
-                },
-                "location": {"index": index},
-            }
-        }]}
-    ).execute()
-    return {"added": True, "type": "multiple_choice", "question": question, "options": options}
-
-
-@mcp.tool()
-def forms_add_checkbox(
-    form_id: str,
-    question: str,
-    options: list,
-    required: bool = False,
-    index: int = 0,
-) -> dict:
-    """
-    Add a checkbox (multi-select) question to a form.
-    options: list of strings e.g. ['Option A', 'Option B', 'Option C']
-    """
-    get_forms().forms().batchUpdate(
-        formId=form_id,
-        body={"requests": [{
-            "createItem": {
-                "item": {
-                    "title": question,
-                    "questionItem": {
-                        "question": {
-                            "required": required,
-                            "choiceQuestion": {
-                                "type":    "CHECKBOX",
-                                "options": [{"value": o} for o in options],
-                            },
-                        }
-                    },
-                },
-                "location": {"index": index},
-            }
-        }]}
-    ).execute()
-    return {"added": True, "type": "checkbox", "question": question, "options": options}
-
-
-@mcp.tool()
-def forms_add_dropdown(
-    form_id: str,
-    question: str,
-    options: list,
-    required: bool = False,
-    index: int = 0,
-) -> dict:
-    """
-    Add a dropdown question to a form.
-    options: list of strings e.g. ['Option A', 'Option B', 'Option C']
-    """
-    get_forms().forms().batchUpdate(
-        formId=form_id,
-        body={"requests": [{
-            "createItem": {
-                "item": {
-                    "title": question,
-                    "questionItem": {
-                        "question": {
-                            "required": required,
-                            "choiceQuestion": {
-                                "type":    "DROP_DOWN",
-                                "options": [{"value": o} for o in options],
-                            },
-                        }
-                    },
-                },
-                "location": {"index": index},
-            }
-        }]}
-    ).execute()
-    return {"added": True, "type": "dropdown", "question": question, "options": options}
-
-
-@mcp.tool()
-def forms_add_scale(
-    form_id: str,
-    question: str,
-    low: int = 1,
-    high: int = 5,
-    low_label: str = "",
-    high_label: str = "",
-    required: bool = False,
-    index: int = 0,
-) -> dict:
-    """
-    Add a linear scale question to a form.
-    low/high: numeric range e.g. 1 to 5 or 0 to 10
-    low_label/high_label: optional labels for ends of the scale
-    """
-    scale = {"low": low, "high": high}
-    if low_label:  scale["lowLabel"]  = low_label
-    if high_label: scale["highLabel"] = high_label
-
-    get_forms().forms().batchUpdate(
-        formId=form_id,
-        body={"requests": [{
-            "createItem": {
-                "item": {
-                    "title": question,
-                    "questionItem": {
-                        "question": {
-                            "required":      required,
-                            "scaleQuestion": scale,
-                        }
-                    },
-                },
-                "location": {"index": index},
-            }
-        }]}
-    ).execute()
-    return {"added": True, "type": "scale", "question": question, "range": f"{low}-{high}"}
-
-
-@mcp.tool()
-def forms_add_date(
-    form_id: str,
-    question: str,
-    include_time: bool = False,
-    required: bool = False,
-    index: int = 0,
-) -> dict:
-    """Add a date (and optionally time) question to a form."""
-    get_forms().forms().batchUpdate(
-        formId=form_id,
-        body={"requests": [{
-            "createItem": {
-                "item": {
-                    "title": question,
-                    "questionItem": {
-                        "question": {
-                            "required":     required,
-                            "dateQuestion": {"includeTime": include_time, "includeYear": True},
-                        }
-                    },
-                },
-                "location": {"index": index},
-            }
-        }]}
-    ).execute()
-    return {"added": True, "type": "date", "question": question}
-
-
-@mcp.tool()
-def forms_add_section(
-    form_id: str,
+def meet_create_link(
     title: str,
+    start_datetime: str,
+    end_datetime: str,
+    attendees: list = None,
     description: str = "",
-    index: int = 0,
-) -> dict:
-    """Add a section header / page break to organize a form into sections."""
-    get_forms().forms().batchUpdate(
-        formId=form_id,
-        body={"requests": [{
-            "createItem": {
-                "item": {
-                    "title":         title,
-                    "description":   description,
-                    "pageBreakItem": {},
-                },
-                "location": {"index": index},
-            }
-        }]}
-    ).execute()
-    return {"added": True, "type": "section", "title": title}
-
-
-@mcp.tool()
-def forms_add_text_block(
-    form_id: str,
-    text: str,
-    index: int = 0,
-) -> dict:
-    """Add a static text block (instructions, labels) to a form."""
-    get_forms().forms().batchUpdate(
-        formId=form_id,
-        body={"requests": [{
-            "createItem": {
-                "item": {
-                    "title":    text,
-                    "textItem": {},
-                },
-                "location": {"index": index},
-            }
-        }]}
-    ).execute()
-    return {"added": True, "type": "text_block", "text": text}
-
-
-# ── UPDATE / DELETE QUESTIONS ─────────────────────────────────────────────────
-
-@mcp.tool()
-def forms_update_question(
-    form_id: str,
-    item_id: str,
-    new_title: str = None,
-    new_options: list = None,
-    required: bool = None,
+    tz: str = "Asia/Karachi",
+    calendar_id: str = "primary",
 ) -> dict:
     """
-    Update an existing question's title, options, or required flag.
-    item_id: get this from forms_get().
+    Create a Google Meet link by creating a Calendar event with conferencing.
+    start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS' e.g. '2026-03-20T14:00:00'
+    attendees: list of email strings — they will receive a calendar invite with the Meet link.
+    Returns the Meet link, event ID, and calendar link.
     """
-    svc  = get_forms()
-    form = svc.forms().get(formId=form_id).execute()
-
-    # Find current item
-    current_item = next((i for i in form.get("items", []) if i.get("itemId") == item_id), None)
-    if not current_item:
-        return {"error": f"Item {item_id} not found in form {form_id}"}
-
-    update_mask_parts = []
-    if new_title:
-        current_item["title"] = new_title
-        update_mask_parts.append("title")
-
-    if "questionItem" in current_item:
-        q = current_item["questionItem"]["question"]
-        if required is not None:
-            q["required"] = required
-            update_mask_parts.append("questionItem.question.required")
-        if new_options and "choiceQuestion" in q:
-            q["choiceQuestion"]["options"] = [{"value": o} for o in new_options]
-            update_mask_parts.append("questionItem.question.choiceQuestion.options")
-
-    svc.forms().batchUpdate(
-        formId=form_id,
-        body={"requests": [{
-            "updateItem": {
-                "item":       current_item,
-                "location":   {"index": next(
-                    i for i, x in enumerate(form.get("items", [])) if x.get("itemId") == item_id
-                )},
-                "updateMask": ",".join(update_mask_parts) or "title",
+    import uuid
+    body = {
+        "summary":     title,
+        "description": description,
+        "start":       {"dateTime": start_datetime, "timeZone": tz},
+        "end":         {"dateTime": end_datetime,   "timeZone": tz},
+        "conferenceData": {
+            "createRequest": {
+                "requestId":             str(uuid.uuid4()),
+                "conferenceSolutionKey": {"type": "hangoutsMeet"},
             }
-        }]}
+        },
+    }
+    if attendees:
+        body["attendees"] = [{"email": a} for a in attendees]
+
+    event = get_calendar().events().insert(
+        calendarId=calendar_id,
+        body=body,
+        conferenceDataVersion=1,
+        sendUpdates="all" if attendees else "none",
     ).execute()
-    return {"updated": True, "item_id": item_id}
+
+    meet_link = event.get("hangoutLink", "")
+    return {
+        "title":        title,
+        "meet_link":    meet_link,
+        "event_id":     event.get("id", ""),
+        "start":        start_datetime,
+        "end":          end_datetime,
+        "attendees":    attendees or [],
+        "calendar_url": event.get("htmlLink", ""),
+    }
 
 
 @mcp.tool()
-def forms_delete_question(form_id: str, item_id: str) -> dict:
-    """Delete a question/item from a form by its item ID."""
-    get_forms().forms().batchUpdate(
-        formId=form_id,
-        body={"requests": [{"deleteItem": {"location": {"itemId": item_id}}}]}
-    ).execute()
-    return {"deleted": True, "item_id": item_id, "form_id": form_id}
+def meet_get_link_from_event(event_id: str, calendar_id: str = "primary") -> dict:
+    """
+    Get the Google Meet link from an existing calendar event.
+    event_id: get this from calendar_create_event or calendar_list_upcoming_events.
+    """
+    event     = get_calendar().events().get(calendarId=calendar_id, eventId=event_id).execute()
+    meet_link = event.get("hangoutLink", "")
+    if not meet_link:
+        return {
+            "error":    "No Meet link found on this event.",
+            "event_id": event_id,
+            "title":    event.get("summary", ""),
+            "hint":     "The event was not created with conferencing enabled.",
+        }
+    return {
+        "event_id":     event_id,
+        "title":        event.get("summary", ""),
+        "meet_link":    meet_link,
+        "start":        event.get("start", {}).get("dateTime", ""),
+        "end":          event.get("end",   {}).get("dateTime", ""),
+        "attendees":    [a.get("email", "") for a in event.get("attendees", [])],
+        "calendar_url": event.get("htmlLink", ""),
+    }
 
-
-# ── RESPONSES ─────────────────────────────────────────────────────────────────
 
 @mcp.tool()
-def forms_list_responses(form_id: str, max_results: int = 50) -> dict:
+def meet_list_upcoming(max_results: int = 10, calendar_id: str = "primary") -> list:
     """
-    List all responses submitted to a form.
-    Returns response count and each response with answer values.
+    List all upcoming calendar events that have a Google Meet link attached.
     """
-    svc      = get_forms()
-    form     = svc.forms().get(formId=form_id).execute()
-    result   = svc.forms().responses().list(formId=form_id, pageSize=max_results).execute()
-    responses = result.get("responses", [])
+    from datetime import datetime
+    now = datetime.now(_tz.utc).isoformat()
+    result = get_calendar().events().list(
+        calendarId=calendar_id,
+        timeMin=now,
+        maxResults=max_results * 3,   # fetch extra since we filter
+        singleEvents=True,
+        orderBy="startTime",
+    ).execute()
 
-    # Build question ID → title map for readable output
-    q_map = {}
-    for item in form.get("items", []):
-        if "questionItem" in item:
-            q_id = item["questionItem"]["question"].get("questionId", "")
-            q_map[q_id] = item.get("title", q_id)
-
-    parsed = []
-    for resp in responses:
-        answers = {}
-        for q_id, ans in resp.get("answers", {}).items():
-            label = q_map.get(q_id, q_id)
-            text_answers = ans.get("textAnswers", {}).get("answers", [])
-            answers[label] = [a.get("value", "") for a in text_answers]
-        parsed.append({
-            "response_id":  resp.get("responseId", ""),
-            "submitted_at": resp.get("createTime", ""),
-            "answers":      answers,
+    meetings = []
+    for e in result.get("items", []):
+        meet_link = e.get("hangoutLink", "")
+        if not meet_link:
+            continue
+        meetings.append({
+            "event_id":   e.get("id", ""),
+            "title":      e.get("summary", "(no title)"),
+            "start":      e.get("start", {}).get("dateTime", ""),
+            "end":        e.get("end",   {}).get("dateTime", ""),
+            "meet_link":  meet_link,
+            "attendees":  [a.get("email", "") for a in e.get("attendees", [])],
         })
+        if len(meetings) >= max_results:
+            break
 
-    return {
-        "form_id":        form_id,
-        "form_title":     form.get("info", {}).get("title", ""),
-        "response_count": len(parsed),
-        "responses":      parsed,
-    }
+    return meetings
 
 
 @mcp.tool()
-def forms_get_response(form_id: str, response_id: str) -> dict:
-    """Get a single response by its response ID."""
-    svc    = get_forms()
-    form   = svc.forms().get(formId=form_id).execute()
-    resp   = svc.forms().responses().get(formId=form_id, responseId=response_id).execute()
-
-    q_map = {}
-    for item in form.get("items", []):
-        if "questionItem" in item:
-            q_id = item["questionItem"]["question"].get("questionId", "")
-            q_map[q_id] = item.get("title", q_id)
-
-    answers = {}
-    for q_id, ans in resp.get("answers", {}).items():
-        label = q_map.get(q_id, q_id)
-        text_answers = ans.get("textAnswers", {}).get("answers", [])
-        answers[label] = [a.get("value", "") for a in text_answers]
-
-    return {
-        "response_id":  resp.get("responseId", ""),
-        "submitted_at": resp.get("createTime", ""),
-        "answers":      answers,
-    }
+def meet_cancel(event_id: str, calendar_id: str = "primary") -> dict:
+    """
+    Cancel a Google Meet by deleting its calendar event.
+    Attendees will receive a cancellation notification.
+    """
+    get_calendar().events().delete(
+        calendarId=calendar_id,
+        eventId=event_id,
+        sendUpdates="all",
+    ).execute()
+    return {"cancelled": True, "event_id": event_id}
 
 
 @mcp.tool()
-def forms_get_response_summary(form_id: str) -> dict:
+def meet_add_attendees(event_id: str, emails: list, calendar_id: str = "primary") -> dict:
     """
-    Get a summary of all responses: how many people answered each option
-    for choice questions, and all text answers for open questions.
+    Add attendees to an existing Google Meet event and send them the invite + Meet link.
     """
-    svc      = get_forms()
-    form     = svc.forms().get(formId=form_id).execute()
-    result   = svc.forms().responses().list(formId=form_id).execute()
-    responses = result.get("responses", [])
+    svc     = get_calendar()
+    current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
+    existing = [a["email"] for a in current.get("attendees", [])]
+    for email in emails:
+        if email not in existing:
+            current.setdefault("attendees", []).append({"email": email})
 
-    q_map    = {}
-    q_types  = {}
-    for item in form.get("items", []):
-        if "questionItem" in item:
-            q     = item["questionItem"]["question"]
-            q_id  = q.get("questionId", "")
-            title = item.get("title", q_id)
-            q_map[q_id]   = title
-            if "choiceQuestion" in q:
-                q_types[q_id] = "choice"
-            else:
-                q_types[q_id] = "text"
-
-    summary = {q_map[qid]: {} if q_types[qid] == "choice" else [] for qid in q_map}
-
-    for resp in responses:
-        for q_id, ans in resp.get("answers", {}).items():
-            label = q_map.get(q_id, q_id)
-            if label not in summary:
-                continue
-            text_answers = [a.get("value", "") for a in ans.get("textAnswers", {}).get("answers", [])]
-            if q_types.get(q_id) == "choice":
-                for val in text_answers:
-                    summary[label][val] = summary[label].get(val, 0) + 1
-            else:
-                summary[label].extend(text_answers)
+    updated = svc.events().update(
+        calendarId=calendar_id,
+        eventId=event_id,
+        body=current,
+        sendUpdates="all",
+    ).execute()
 
     return {
-        "form_id":        form_id,
-        "form_title":     form.get("info", {}).get("title", ""),
-        "response_count": len(responses),
-        "summary":        summary,
+        "event_id":    event_id,
+        "title":       updated.get("summary", ""),
+        "meet_link":   updated.get("hangoutLink", ""),
+        "invited":     emails,
+        "all_attendees": [a.get("email", "") for a in updated.get("attendees", [])],
     }
+
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # ENTRY POINT
