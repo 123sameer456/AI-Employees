@@ -69,13 +69,17 @@ class ConversationMemory:
 # ── SYSTEM PROMPT ─────────────────────────────────────────────────────────────
 
 BASE_SYSTEM = (
-    "You are a Google Workspace assistant with access to Sheets, Docs, Drive, YouTube, and Gmail. "
+    "You are a Google Workspace assistant with access to Sheets, Docs, Drive, YouTube, Gmail, Google Calendar, and Google Forms. "
     "You MUST always use the available tools to answer — never guess or respond from memory. "
-    "If the user asks about files, sheets, or docs, always call the appropriate "
-    "drive_*, docs_*, sheets_*, youtube_*, or gmail_* tool first. "
+    "Always call the appropriate drive_*, docs_*, sheets_*, youtube_*, gmail_*, or calendar_* tool directly. "
     "Never say you cannot access something without trying the tool first. "
-    "You have memory of this session — recent tool calls are shown below "
-    "so you know what was already done."
+    "You have memory of this session — recent tool calls are shown below so you know what was already done.\n\n"
+    "IMPORTANT RULES TO AVOID LOOPS:\n"
+    "- For calendar events: always use datetime format YYYY-MM-DDTHH:MM:SS e.g. 2026-03-12T14:00:00. "
+    "  Default timezone is Asia/Karachi. Default duration is 1 hour if not specified.\n"
+    "- Call each tool ONCE with your best interpretation of the user request. Do not retry the same tool.\n"
+    "- After a tool succeeds, immediately summarise the result and stop. Do not call more tools than needed.\n"
+    "- If a tool returns an error, report it to the user instead of retrying in a loop."
 )
 
 def build_instructions(memory: ConversationMemory) -> str:
@@ -91,6 +95,7 @@ async def main():
     workspace_server = MCPServerStdio(
         params={"command": "python", "args": [SERVER_SCRIPT]},
         cache_tools_list=True,
+        client_session_timeout_seconds=60,
     )
 
     async with workspace_server:
@@ -100,6 +105,8 @@ async def main():
         print("  ✓ Google Drive   (drive_* tools)")
         print("  ✓ YouTube        (youtube_* tools)")
         print("  ✓ Gmail          (gmail_* tools)")
+        print("  ✓ Google Calendar (calendar_* tools)")
+        print("  ✓ Google Forms    (forms_* tools)")
         print(f"  ✓ Model: {MODEL}")
         print("Type 'quit' to exit.\n")
 
@@ -130,6 +137,7 @@ async def main():
 
             try:
                 result = await Runner.run(
+                max_turns=50,
                     starting_agent=agent,
                     input=memory.messages_for_runner(),
                 )
