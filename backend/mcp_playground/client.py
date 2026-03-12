@@ -13,13 +13,18 @@ Set your key:
 import asyncio
 import os
 from concurrent.futures import ThreadPoolExecutor
+import os
+import sys
+from dotenv import load_dotenv
+# Load environment variables from .env file
+load_dotenv()
 
 from agents import Agent, Runner, ModelSettings
 from agents.mcp import MCPServerStdio
 
 # ── CONFIG ────────────────────────────────────────────────────────────────────
 
-OPENAI_API_KEY = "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"
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 if not OPENAI_API_KEY:
     raise ValueError("Set OPENAI_API_KEY environment variable first.")
 
@@ -108,6 +113,9 @@ async def main():
         print("  ✓ Google Calendar (calendar_* tools)")
         print("  ✓ Google Forms    (forms_* tools)")
         print("  ✓ Google Meet     (meet_* tools)")
+        print("  ✓ Facebook        (fb_* tools)")
+        print("  ✓ Instagram       (ig_* tools)")
+        print("  ✓ Threads         (threads_* tools)")
         print(f"  ✓ Model: {MODEL}")
         print("Type 'quit' to exit.\n")
 

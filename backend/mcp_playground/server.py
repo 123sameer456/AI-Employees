@@ -11,7 +11,10 @@ Auth:
 
 import os
 import sys
+from dotenv import load_dotenv
 
+# Load environment variables from .env file
+load_dotenv()
 # ── Lazy import cache — heavy libs loaded only on first tool call ─────────────
 _gspread       = None
 _build         = None
@@ -42,47 +45,47 @@ mcp = FastMCP(
     instructions="Control Google Sheets, Google Docs, Google Drive, YouTube, Gmail, Google Calendar, Google Forms and Google Meet."
 )
 
-SCOPES = [
-    "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/documents",
-    "https://www.googleapis.com/auth/drive",
-]
-CREDENTIALS_FILE = r"credentials\gsheet_cred.json"
-TOKEN_FILE       = r"tokens\gsheet_token.json"
+# SCOPES = [
+#     "https://www.googleapis.com/auth/spreadsheets",
+#     "https://www.googleapis.com/auth/documents",
+#     "https://www.googleapis.com/auth/drive",
+# ]
+# CREDENTIALS_FILE = r"credentials\gsheet_cred.json"
+# TOKEN_FILE       = r"tokens\gsheet_token.json"
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# AUTH
+# GOOGLE AUTH
 # ══════════════════════════════════════════════════════════════════════════════
 
-def get_creds():
-    creds = None
-    if os.path.exists(TOKEN_FILE):
-        _, _, Credentials, InstalledAppFlow, Request = _lazy_imports()
-    _, _, Credentials, InstalledAppFlow, Request = _lazy_imports()
-    creds = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
-    if not creds or not creds.valid:
-        if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
-        else:
-            flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, SCOPES)
-            creds = flow.run_local_server(port=0)
-        os.makedirs(os.path.dirname(TOKEN_FILE), exist_ok=True)
-        with open(TOKEN_FILE, "w") as f:
-            f.write(creds.to_json())
-    return creds
+# def get_creds():
+#     creds = None
+#     if os.path.exists(TOKEN_FILE):
+#         _, _, Credentials, InstalledAppFlow, Request = _lazy_imports()
+#     _, _, Credentials, InstalledAppFlow, Request = _lazy_imports()
+#     creds = Credentials.from_authorized_user_file(TOKEN_FILE, SCOPES)
+#     if not creds or not creds.valid:
+#         if creds and creds.expired and creds.refresh_token:
+#             creds.refresh(Request())
+#         else:
+#             flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, SCOPES)
+#             creds = flow.run_local_server(port=0)
+#         os.makedirs(os.path.dirname(TOKEN_FILE), exist_ok=True)
+#         with open(TOKEN_FILE, "w") as f:
+#             f.write(creds.to_json())
+#     return creds
 
-def get_sheets_client():
-    gspread, _, _, _, _ = _lazy_imports()
-    return gspread.authorize(get_creds())
+# def get_sheets_client():
+#     gspread, _, _, _, _ = _lazy_imports()
+#     return gspread.authorize(get_creds())
 
-def get_docs_service():
-    _, build, _, _, _ = _lazy_imports()
-    return build("docs", "v1", credentials=get_creds())
+# def get_docs_service():
+#     _, build, _, _, _ = _lazy_imports()
+#     return build("docs", "v1", credentials=get_creds())
 
-def get_drive_service():
-    _, build, _, _, _ = _lazy_imports()
-    return build("drive", "v3", credentials=get_creds())
+# def get_drive_service():
+#     _, build, _, _, _ = _lazy_imports()
+#     return build("drive", "v3", credentials=get_creds())
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1510,528 +1513,528 @@ def get_drive_service():
 # #   2. Run calendar_auth.py once to generate tokens\calendar_token.json
 # # ══════════════════════════════════════════════════════════════════════════════
 
-from datetime import datetime, timedelta
-from datetime import timezone as _tz
-import datetime as _dt
+# from datetime import datetime, timedelta
+# from datetime import timezone as _tz
+# import datetime as _dt
 
-CALENDAR_SCOPES     = ["https://www.googleapis.com/auth/calendar"]
-CALENDAR_TOKEN_FILE = r"tokens\calendar_token.json"
-
-
-def get_calendar_creds():
-    """Separate token for Google Calendar."""
-    _, _, Credentials, InstalledAppFlow, Request = _lazy_imports()
-    creds = None
-    if os.path.exists(CALENDAR_TOKEN_FILE):
-        creds = Credentials.from_authorized_user_file(CALENDAR_TOKEN_FILE, CALENDAR_SCOPES)
-    if not creds or not creds.valid:
-        if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
-        else:
-            flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, CALENDAR_SCOPES)
-            creds = flow.run_local_server(port=0)
-        os.makedirs(os.path.dirname(CALENDAR_TOKEN_FILE), exist_ok=True)
-        with open(CALENDAR_TOKEN_FILE, "w") as f:
-            f.write(creds.to_json())
-    return creds
+# CALENDAR_SCOPES     = ["https://www.googleapis.com/auth/calendar"]
+# CALENDAR_TOKEN_FILE = r"tokens\calendar_token.json"
 
 
-def get_calendar():
-    _, build, _, _, _ = _lazy_imports()
-    return build("calendar", "v3", credentials=get_calendar_creds())
+# def get_calendar_creds():
+#     """Separate token for Google Calendar."""
+#     _, _, Credentials, InstalledAppFlow, Request = _lazy_imports()
+#     creds = None
+#     if os.path.exists(CALENDAR_TOKEN_FILE):
+#         creds = Credentials.from_authorized_user_file(CALENDAR_TOKEN_FILE, CALENDAR_SCOPES)
+#     if not creds or not creds.valid:
+#         if creds and creds.expired and creds.refresh_token:
+#             creds.refresh(Request())
+#         else:
+#             flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, CALENDAR_SCOPES)
+#             creds = flow.run_local_server(port=0)
+#         os.makedirs(os.path.dirname(CALENDAR_TOKEN_FILE), exist_ok=True)
+#         with open(CALENDAR_TOKEN_FILE, "w") as f:
+#             f.write(creds.to_json())
+#     return creds
 
 
-def _utcnow() -> datetime:
-    """Return current UTC time as aware datetime."""
-    return datetime.now(_tz.utc)
+# def get_calendar():
+#     _, build, _, _, _ = _lazy_imports()
+#     return build("calendar", "v3", credentials=get_calendar_creds())
 
 
-def _fmt_event(e: dict) -> dict:
-    """Normalize a raw Calendar event into a clean dict."""
-    start = e.get("start", {})
-    end   = e.get("end", {})
-    return {
-        "event_id":    e.get("id", ""),
-        "title":       e.get("summary", "(no title)"),
-        "description": e.get("description", ""),
-        "location":    e.get("location", ""),
-        "start":       start.get("dateTime") or start.get("date", ""),
-        "end":         end.get("dateTime")   or end.get("date", ""),
-        "all_day":     "date" in start and "dateTime" not in start,
-        "status":      e.get("status", ""),
-        "organizer":   e.get("organizer", {}).get("email", ""),
-        "attendees": [
-            {"email": a.get("email", ""), "status": a.get("responseStatus", "")}
-            for a in e.get("attendees", [])
-        ],
-        "meet_link":  e.get("hangoutLink", ""),
-        "html_link":  e.get("htmlLink", ""),
-        "recurrence": e.get("recurrence", []),
-    }
+# def _utcnow() -> datetime:
+#     """Return current UTC time as aware datetime."""
+#     return datetime.now(_tz.utc)
 
 
-# ── CALENDARS ─────────────────────────────────────────────────────────────────
-
-@mcp.tool()
-def calendar_list_calendars() -> list:
-    """List all calendars in the user's Google Calendar account."""
-    response = get_calendar().calendarList().list().execute()
-    return [
-        {
-            "calendar_id": c["id"],
-            "name":        c.get("summary", ""),
-            "description": c.get("description", ""),
-            "timezone":    c.get("timeZone", ""),
-            "primary":     c.get("primary", False),
-            "color":       c.get("backgroundColor", ""),
-        }
-        for c in response.get("items", [])
-    ]
-
-
-@mcp.tool()
-def calendar_create_calendar(name: str, tz: str = "UTC", description: str = "") -> dict:
-    """Create a new Google Calendar. tz is timezone string e.g. 'Asia/Karachi'."""
-    cal = get_calendar().calendars().insert(body={
-        "summary":     name,
-        "description": description,
-        "timeZone":    tz,
-    }).execute()
-    return {"calendar_id": cal["id"], "name": cal["summary"], "created": True}
+# def _fmt_event(e: dict) -> dict:
+#     """Normalize a raw Calendar event into a clean dict."""
+#     start = e.get("start", {})
+#     end   = e.get("end", {})
+#     return {
+#         "event_id":    e.get("id", ""),
+#         "title":       e.get("summary", "(no title)"),
+#         "description": e.get("description", ""),
+#         "location":    e.get("location", ""),
+#         "start":       start.get("dateTime") or start.get("date", ""),
+#         "end":         end.get("dateTime")   or end.get("date", ""),
+#         "all_day":     "date" in start and "dateTime" not in start,
+#         "status":      e.get("status", ""),
+#         "organizer":   e.get("organizer", {}).get("email", ""),
+#         "attendees": [
+#             {"email": a.get("email", ""), "status": a.get("responseStatus", "")}
+#             for a in e.get("attendees", [])
+#         ],
+#         "meet_link":  e.get("hangoutLink", ""),
+#         "html_link":  e.get("htmlLink", ""),
+#         "recurrence": e.get("recurrence", []),
+#     }
 
 
-@mcp.tool()
-def calendar_delete_calendar(calendar_id: str) -> dict:
-    """Permanently delete a calendar and all its events."""
-    get_calendar().calendars().delete(calendarId=calendar_id).execute()
-    return {"deleted": True, "calendar_id": calendar_id}
+# # ── CALENDARS ─────────────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def calendar_list_calendars() -> list:
+#     """List all calendars in the user's Google Calendar account."""
+#     response = get_calendar().calendarList().list().execute()
+#     return [
+#         {
+#             "calendar_id": c["id"],
+#             "name":        c.get("summary", ""),
+#             "description": c.get("description", ""),
+#             "timezone":    c.get("timeZone", ""),
+#             "primary":     c.get("primary", False),
+#             "color":       c.get("backgroundColor", ""),
+#         }
+#         for c in response.get("items", [])
+#     ]
 
 
-# ── LIST & SEARCH EVENTS ──────────────────────────────────────────────────────
-
-@mcp.tool()
-def calendar_list_upcoming_events(
-    max_results: int = 10,
-    calendar_id: str = "primary",
-    days_ahead: int = 7,
-) -> list:
-    """
-    List upcoming events from a calendar.
-    calendar_id: 'primary' for main calendar, or a specific calendar ID.
-    days_ahead: how many days into the future to look (default 7).
-    """
-    now   = _utcnow()
-    until = now + timedelta(days=days_ahead)
-    result = get_calendar().events().list(
-        calendarId=calendar_id,
-        timeMin=now.isoformat(),
-        timeMax=until.isoformat(),
-        maxResults=max_results,
-        singleEvents=True,
-        orderBy="startTime",
-    ).execute()
-    return [_fmt_event(e) for e in result.get("items", [])]
+# @mcp.tool()
+# def calendar_create_calendar(name: str, tz: str = "UTC", description: str = "") -> dict:
+#     """Create a new Google Calendar. tz is timezone string e.g. 'Asia/Karachi'."""
+#     cal = get_calendar().calendars().insert(body={
+#         "summary":     name,
+#         "description": description,
+#         "timeZone":    tz,
+#     }).execute()
+#     return {"calendar_id": cal["id"], "name": cal["summary"], "created": True}
 
 
-@mcp.tool()
-def calendar_search_events(
-    query: str,
-    max_results: int = 10,
-    calendar_id: str = "primary",
-) -> list:
-    """Search events by keyword in title or description."""
-    result = get_calendar().events().list(
-        calendarId=calendar_id,
-        q=query,
-        maxResults=max_results,
-        singleEvents=True,
-        orderBy="startTime",
-        timeMin=_utcnow().isoformat(),
-    ).execute()
-    return [_fmt_event(e) for e in result.get("items", [])]
+# @mcp.tool()
+# def calendar_delete_calendar(calendar_id: str) -> dict:
+#     """Permanently delete a calendar and all its events."""
+#     get_calendar().calendars().delete(calendarId=calendar_id).execute()
+#     return {"deleted": True, "calendar_id": calendar_id}
 
 
-@mcp.tool()
-def calendar_list_events_on_date(date: str, calendar_id: str = "primary") -> list:
-    """
-    List all events on a specific date.
-    date: 'YYYY-MM-DD' e.g. '2026-03-15'
-    """
-    day_start = datetime.strptime(date, "%Y-%m-%d").replace(tzinfo=_tz.utc)
-    day_end   = day_start + timedelta(days=1)
-    result = get_calendar().events().list(
-        calendarId=calendar_id,
-        timeMin=day_start.isoformat(),
-        timeMax=day_end.isoformat(),
-        singleEvents=True,
-        orderBy="startTime",
-    ).execute()
-    return [_fmt_event(e) for e in result.get("items", [])]
+# # ── LIST & SEARCH EVENTS ──────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def calendar_list_upcoming_events(
+#     max_results: int = 10,
+#     calendar_id: str = "primary",
+#     days_ahead: int = 7,
+# ) -> list:
+#     """
+#     List upcoming events from a calendar.
+#     calendar_id: 'primary' for main calendar, or a specific calendar ID.
+#     days_ahead: how many days into the future to look (default 7).
+#     """
+#     now   = _utcnow()
+#     until = now + timedelta(days=days_ahead)
+#     result = get_calendar().events().list(
+#         calendarId=calendar_id,
+#         timeMin=now.isoformat(),
+#         timeMax=until.isoformat(),
+#         maxResults=max_results,
+#         singleEvents=True,
+#         orderBy="startTime",
+#     ).execute()
+#     return [_fmt_event(e) for e in result.get("items", [])]
 
 
-@mcp.tool()
-def calendar_get_event(event_id: str, calendar_id: str = "primary") -> dict:
-    """Get full details of a specific event by its ID."""
-    e = get_calendar().events().get(calendarId=calendar_id, eventId=event_id).execute()
-    return _fmt_event(e)
+# @mcp.tool()
+# def calendar_search_events(
+#     query: str,
+#     max_results: int = 10,
+#     calendar_id: str = "primary",
+# ) -> list:
+#     """Search events by keyword in title or description."""
+#     result = get_calendar().events().list(
+#         calendarId=calendar_id,
+#         q=query,
+#         maxResults=max_results,
+#         singleEvents=True,
+#         orderBy="startTime",
+#         timeMin=_utcnow().isoformat(),
+#     ).execute()
+#     return [_fmt_event(e) for e in result.get("items", [])]
 
 
-# ── CREATE & UPDATE EVENTS ────────────────────────────────────────────────────
-
-@mcp.tool()
-def calendar_create_event(
-    title: str,
-    start_datetime: str,
-    end_datetime: str,
-    description: str = "",
-    location: str = "",
-    attendees: list = None,
-    tz: str = "Asia/Karachi",
-    add_meet_link: bool = False,
-    calendar_id: str = "primary",
-) -> dict:
-    """
-    Create a new calendar event.
-    start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS' e.g. '2026-03-20T14:00:00'
-    attendees: list of email strings e.g. ['alice@gmail.com', 'bob@gmail.com']
-    tz: timezone string e.g. 'Asia/Karachi' (default)
-    add_meet_link: if True, auto-generates a Google Meet link.
-    """
-    body = {
-        "summary":     title,
-        "description": description,
-        "location":    location,
-        "start":       {"dateTime": start_datetime, "timeZone": tz},
-        "end":         {"dateTime": end_datetime,   "timeZone": tz},
-    }
-    if attendees:
-        body["attendees"] = [{"email": a} for a in attendees]
-    if add_meet_link:
-        body["conferenceData"] = {
-            "createRequest": {
-                "requestId": f"meet-{title[:10]}",
-                "conferenceSolutionKey": {"type": "hangoutsMeet"},
-            }
-        }
-    event = get_calendar().events().insert(
-        calendarId=calendar_id,
-        body=body,
-        conferenceDataVersion=1 if add_meet_link else 0,
-        sendUpdates="all" if attendees else "none",
-    ).execute()
-    return _fmt_event(event)
+# @mcp.tool()
+# def calendar_list_events_on_date(date: str, calendar_id: str = "primary") -> list:
+#     """
+#     List all events on a specific date.
+#     date: 'YYYY-MM-DD' e.g. '2026-03-15'
+#     """
+#     day_start = datetime.strptime(date, "%Y-%m-%d").replace(tzinfo=_tz.utc)
+#     day_end   = day_start + timedelta(days=1)
+#     result = get_calendar().events().list(
+#         calendarId=calendar_id,
+#         timeMin=day_start.isoformat(),
+#         timeMax=day_end.isoformat(),
+#         singleEvents=True,
+#         orderBy="startTime",
+#     ).execute()
+#     return [_fmt_event(e) for e in result.get("items", [])]
 
 
-@mcp.tool()
-def calendar_create_all_day_event(
-    title: str,
-    date: str,
-    description: str = "",
-    location: str = "",
-    attendees: list = None,
-    calendar_id: str = "primary",
-) -> dict:
-    """
-    Create an all-day event.
-    date: 'YYYY-MM-DD' e.g. '2026-03-20'
-    """
-    body = {
-        "summary":     title,
-        "description": description,
-        "location":    location,
-        "start":       {"date": date},
-        "end":         {"date": date},
-    }
-    if attendees:
-        body["attendees"] = [{"email": a} for a in attendees]
-    event = get_calendar().events().insert(
-        calendarId=calendar_id,
-        body=body,
-        sendUpdates="all" if attendees else "none",
-    ).execute()
-    return _fmt_event(event)
+# @mcp.tool()
+# def calendar_get_event(event_id: str, calendar_id: str = "primary") -> dict:
+#     """Get full details of a specific event by its ID."""
+#     e = get_calendar().events().get(calendarId=calendar_id, eventId=event_id).execute()
+#     return _fmt_event(e)
 
 
-@mcp.tool()
-def calendar_update_event(
-    event_id: str,
-    title: str = None,
-    start_datetime: str = None,
-    end_datetime: str = None,
-    description: str = None,
-    location: str = None,
-    tz: str = "Asia/Karachi",
-    calendar_id: str = "primary",
-) -> dict:
-    """Update an existing event. Only pass the fields you want to change."""
-    svc     = get_calendar()
-    current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
-    if title:        current["summary"]     = title
-    if description:  current["description"] = description
-    if location:     current["location"]    = location
-    if start_datetime:
-        current["start"] = {"dateTime": start_datetime, "timeZone": tz}
-    if end_datetime:
-        current["end"]   = {"dateTime": end_datetime,   "timeZone": tz}
-    updated = svc.events().update(
-        calendarId=calendar_id, eventId=event_id, body=current
-    ).execute()
-    return _fmt_event(updated)
+# # ── CREATE & UPDATE EVENTS ────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def calendar_create_event(
+#     title: str,
+#     start_datetime: str,
+#     end_datetime: str,
+#     description: str = "",
+#     location: str = "",
+#     attendees: list = None,
+#     tz: str = "Asia/Karachi",
+#     add_meet_link: bool = False,
+#     calendar_id: str = "primary",
+# ) -> dict:
+#     """
+#     Create a new calendar event.
+#     start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS' e.g. '2026-03-20T14:00:00'
+#     attendees: list of email strings e.g. ['alice@gmail.com', 'bob@gmail.com']
+#     tz: timezone string e.g. 'Asia/Karachi' (default)
+#     add_meet_link: if True, auto-generates a Google Meet link.
+#     """
+#     body = {
+#         "summary":     title,
+#         "description": description,
+#         "location":    location,
+#         "start":       {"dateTime": start_datetime, "timeZone": tz},
+#         "end":         {"dateTime": end_datetime,   "timeZone": tz},
+#     }
+#     if attendees:
+#         body["attendees"] = [{"email": a} for a in attendees]
+#     if add_meet_link:
+#         body["conferenceData"] = {
+#             "createRequest": {
+#                 "requestId": f"meet-{title[:10]}",
+#                 "conferenceSolutionKey": {"type": "hangoutsMeet"},
+#             }
+#         }
+#     event = get_calendar().events().insert(
+#         calendarId=calendar_id,
+#         body=body,
+#         conferenceDataVersion=1 if add_meet_link else 0,
+#         sendUpdates="all" if attendees else "none",
+#     ).execute()
+#     return _fmt_event(event)
 
 
-@mcp.tool()
-def calendar_delete_event(event_id: str, calendar_id: str = "primary") -> dict:
-    """Delete a calendar event permanently."""
-    get_calendar().events().delete(calendarId=calendar_id, eventId=event_id).execute()
-    return {"deleted": True, "event_id": event_id}
+# @mcp.tool()
+# def calendar_create_all_day_event(
+#     title: str,
+#     date: str,
+#     description: str = "",
+#     location: str = "",
+#     attendees: list = None,
+#     calendar_id: str = "primary",
+# ) -> dict:
+#     """
+#     Create an all-day event.
+#     date: 'YYYY-MM-DD' e.g. '2026-03-20'
+#     """
+#     body = {
+#         "summary":     title,
+#         "description": description,
+#         "location":    location,
+#         "start":       {"date": date},
+#         "end":         {"date": date},
+#     }
+#     if attendees:
+#         body["attendees"] = [{"email": a} for a in attendees]
+#     event = get_calendar().events().insert(
+#         calendarId=calendar_id,
+#         body=body,
+#         sendUpdates="all" if attendees else "none",
+#     ).execute()
+#     return _fmt_event(event)
 
 
-@mcp.tool()
-def calendar_cancel_event(event_id: str, calendar_id: str = "primary") -> dict:
-    """Cancel an event (marks it cancelled but keeps it visible)."""
-    svc     = get_calendar()
-    current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
-    current["status"] = "cancelled"
-    updated = svc.events().update(
-        calendarId=calendar_id, eventId=event_id, body=current
-    ).execute()
-    return {"cancelled": True, "event_id": event_id, "title": updated.get("summary", "")}
+# @mcp.tool()
+# def calendar_update_event(
+#     event_id: str,
+#     title: str = None,
+#     start_datetime: str = None,
+#     end_datetime: str = None,
+#     description: str = None,
+#     location: str = None,
+#     tz: str = "Asia/Karachi",
+#     calendar_id: str = "primary",
+# ) -> dict:
+#     """Update an existing event. Only pass the fields you want to change."""
+#     svc     = get_calendar()
+#     current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
+#     if title:        current["summary"]     = title
+#     if description:  current["description"] = description
+#     if location:     current["location"]    = location
+#     if start_datetime:
+#         current["start"] = {"dateTime": start_datetime, "timeZone": tz}
+#     if end_datetime:
+#         current["end"]   = {"dateTime": end_datetime,   "timeZone": tz}
+#     updated = svc.events().update(
+#         calendarId=calendar_id, eventId=event_id, body=current
+#     ).execute()
+#     return _fmt_event(updated)
 
 
-# ── ATTENDEES ─────────────────────────────────────────────────────────────────
-
-@mcp.tool()
-def calendar_invite_attendees(
-    event_id: str,
-    emails: list,
-    calendar_id: str = "primary",
-) -> dict:
-    """Add attendees to an existing event and send them invites."""
-    svc     = get_calendar()
-    current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
-    existing = [a["email"] for a in current.get("attendees", [])]
-    for email in emails:
-        if email not in existing:
-            current.setdefault("attendees", []).append({"email": email})
-    updated = svc.events().update(
-        calendarId=calendar_id,
-        eventId=event_id,
-        body=current,
-        sendUpdates="all",
-    ).execute()
-    return {
-        "event_id":        event_id,
-        "invited":         emails,
-        "total_attendees": len(updated.get("attendees", [])),
-    }
+# @mcp.tool()
+# def calendar_delete_event(event_id: str, calendar_id: str = "primary") -> dict:
+#     """Delete a calendar event permanently."""
+#     get_calendar().events().delete(calendarId=calendar_id, eventId=event_id).execute()
+#     return {"deleted": True, "event_id": event_id}
 
 
-@mcp.tool()
-def calendar_remove_attendee(
-    event_id: str,
-    email: str,
-    calendar_id: str = "primary",
-) -> dict:
-    """Remove an attendee from an event."""
-    svc     = get_calendar()
-    current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
-    current["attendees"] = [
-        a for a in current.get("attendees", []) if a.get("email") != email
-    ]
-    svc.events().update(
-        calendarId=calendar_id, eventId=event_id,
-        body=current, sendUpdates="all",
-    ).execute()
-    return {"removed": True, "email": email, "event_id": event_id}
+# @mcp.tool()
+# def calendar_cancel_event(event_id: str, calendar_id: str = "primary") -> dict:
+#     """Cancel an event (marks it cancelled but keeps it visible)."""
+#     svc     = get_calendar()
+#     current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
+#     current["status"] = "cancelled"
+#     updated = svc.events().update(
+#         calendarId=calendar_id, eventId=event_id, body=current
+#     ).execute()
+#     return {"cancelled": True, "event_id": event_id, "title": updated.get("summary", "")}
 
 
-# ── AVAILABILITY ──────────────────────────────────────────────────────────────
+# # ── ATTENDEES ─────────────────────────────────────────────────────────────────
 
-@mcp.tool()
-def calendar_check_availability(
-    emails: list,
-    start_datetime: str,
-    end_datetime: str,
-    tz: str = "Asia/Karachi",
-) -> dict:
-    """
-    Check if one or more people are free during a time window.
-    start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS'
-    Returns busy slots per person.
-    """
-    body = {
-        "timeMin":  start_datetime + "+00:00",
-        "timeMax":  end_datetime   + "+00:00",
-        "timeZone": tz,
-        "items":    [{"id": email} for email in emails],
-    }
-    result    = get_calendar().freebusy().query(body=body).execute()
-    calendars = result.get("calendars", {})
-    availability = {}
-    for email in emails:
-        busy_slots = calendars.get(email, {}).get("busy", [])
-        availability[email] = {
-            "is_free":    len(busy_slots) == 0,
-            "busy_slots": busy_slots,
-        }
-    return {
-        "window_start": start_datetime,
-        "window_end":   end_datetime,
-        "availability": availability,
-    }
+# @mcp.tool()
+# def calendar_invite_attendees(
+#     event_id: str,
+#     emails: list,
+#     calendar_id: str = "primary",
+# ) -> dict:
+#     """Add attendees to an existing event and send them invites."""
+#     svc     = get_calendar()
+#     current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
+#     existing = [a["email"] for a in current.get("attendees", [])]
+#     for email in emails:
+#         if email not in existing:
+#             current.setdefault("attendees", []).append({"email": email})
+#     updated = svc.events().update(
+#         calendarId=calendar_id,
+#         eventId=event_id,
+#         body=current,
+#         sendUpdates="all",
+#     ).execute()
+#     return {
+#         "event_id":        event_id,
+#         "invited":         emails,
+#         "total_attendees": len(updated.get("attendees", [])),
+#     }
 
 
-@mcp.tool()
-def calendar_find_free_slot(
-    emails: list,
-    duration_minutes: int = 60,
-    search_from: str = None,
-    search_days: int = 7,
-    work_hours_start: int = 9,
-    work_hours_end: int = 18,
-    tz: str = "Asia/Karachi",
-) -> dict:
-    """
-    Find the next available time slot when all given people are free.
-    duration_minutes: length of meeting needed.
-    search_from: 'YYYY-MM-DDTHH:MM:SS' — defaults to right now.
-    search_days: how many days ahead to scan.
-    work_hours_start/end: only suggest slots within working hours (24h format).
-    """
-    now      = _utcnow()
-    start_dt = datetime.strptime(search_from, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=_tz.utc) if search_from else now
-    end_dt   = start_dt + timedelta(days=search_days)
-
-    body = {
-        "timeMin":  start_dt.isoformat(),
-        "timeMax":  end_dt.isoformat(),
-        "timeZone": tz,
-        "items":    [{"id": email} for email in emails],
-    }
-    result    = get_calendar().freebusy().query(body=body).execute()
-    calendars = result.get("calendars", {})
-
-    all_busy = []
-    for email in emails:
-        for slot in calendars.get(email, {}).get("busy", []):
-            all_busy.append((
-                datetime.fromisoformat(slot["start"]),
-                datetime.fromisoformat(slot["end"]),
-            ))
-    all_busy.sort()
-
-    duration  = timedelta(minutes=duration_minutes)
-    candidate = start_dt
-
-    while candidate < end_dt:
-        if not (work_hours_start <= candidate.hour < work_hours_end):
-            if candidate.hour >= work_hours_end:
-                candidate = (candidate + timedelta(days=1)).replace(
-                    hour=work_hours_start, minute=0, second=0, microsecond=0
-                )
-            else:
-                candidate = candidate.replace(
-                    hour=work_hours_start, minute=0, second=0, microsecond=0
-                )
-            continue
-
-        slot_end = candidate + duration
-        if slot_end.hour > work_hours_end:
-            candidate = (candidate + timedelta(days=1)).replace(
-                hour=work_hours_start, minute=0, second=0, microsecond=0
-            )
-            continue
-
-        conflict = any(b_start < slot_end and b_end > candidate for b_start, b_end in all_busy)
-        if not conflict:
-            return {
-                "found":              True,
-                "suggested_start":    candidate.isoformat(),
-                "suggested_end":      slot_end.isoformat(),
-                "duration_minutes":   duration_minutes,
-                "all_attendees_free": True,
-            }
-        candidate += timedelta(minutes=30)
-
-    return {"found": False, "message": f"No free slot found in the next {search_days} days"}
+# @mcp.tool()
+# def calendar_remove_attendee(
+#     event_id: str,
+#     email: str,
+#     calendar_id: str = "primary",
+# ) -> dict:
+#     """Remove an attendee from an event."""
+#     svc     = get_calendar()
+#     current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
+#     current["attendees"] = [
+#         a for a in current.get("attendees", []) if a.get("email") != email
+#     ]
+#     svc.events().update(
+#         calendarId=calendar_id, eventId=event_id,
+#         body=current, sendUpdates="all",
+#     ).execute()
+#     return {"removed": True, "email": email, "event_id": event_id}
 
 
-# ── RECURRING EVENTS ──────────────────────────────────────────────────────────
+# # ── AVAILABILITY ──────────────────────────────────────────────────────────────
 
-@mcp.tool()
-def calendar_create_recurring_event(
-    title: str,
-    start_datetime: str,
-    end_datetime: str,
-    recurrence_rule: str,
-    description: str = "",
-    location: str = "",
-    attendees: list = None,
-    tz: str = "Asia/Karachi",
-    calendar_id: str = "primary",
-) -> dict:
-    """
-    Create a recurring calendar event.
-    recurrence_rule examples:
-      'RRULE:FREQ=DAILY;COUNT=5'
-      'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR'
-      'RRULE:FREQ=MONTHLY;BYMONTHDAY=1'
-    start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS'
-    """
-    body = {
-        "summary":     title,
-        "description": description,
-        "location":    location,
-        "start":       {"dateTime": start_datetime, "timeZone": tz},
-        "end":         {"dateTime": end_datetime,   "timeZone": tz},
-        "recurrence":  [recurrence_rule],
-    }
-    if attendees:
-        body["attendees"] = [{"email": a} for a in attendees]
-    event = get_calendar().events().insert(
-        calendarId=calendar_id,
-        body=body,
-        sendUpdates="all" if attendees else "none",
-    ).execute()
-    return _fmt_event(event)
+# @mcp.tool()
+# def calendar_check_availability(
+#     emails: list,
+#     start_datetime: str,
+#     end_datetime: str,
+#     tz: str = "Asia/Karachi",
+# ) -> dict:
+#     """
+#     Check if one or more people are free during a time window.
+#     start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS'
+#     Returns busy slots per person.
+#     """
+#     body = {
+#         "timeMin":  start_datetime + "+00:00",
+#         "timeMax":  end_datetime   + "+00:00",
+#         "timeZone": tz,
+#         "items":    [{"id": email} for email in emails],
+#     }
+#     result    = get_calendar().freebusy().query(body=body).execute()
+#     calendars = result.get("calendars", {})
+#     availability = {}
+#     for email in emails:
+#         busy_slots = calendars.get(email, {}).get("busy", [])
+#         availability[email] = {
+#             "is_free":    len(busy_slots) == 0,
+#             "busy_slots": busy_slots,
+#         }
+#     return {
+#         "window_start": start_datetime,
+#         "window_end":   end_datetime,
+#         "availability": availability,
+#     }
 
 
-# ── QUICK HELPERS ─────────────────────────────────────────────────────────────
+# @mcp.tool()
+# def calendar_find_free_slot(
+#     emails: list,
+#     duration_minutes: int = 60,
+#     search_from: str = None,
+#     search_days: int = 7,
+#     work_hours_start: int = 9,
+#     work_hours_end: int = 18,
+#     tz: str = "Asia/Karachi",
+# ) -> dict:
+#     """
+#     Find the next available time slot when all given people are free.
+#     duration_minutes: length of meeting needed.
+#     search_from: 'YYYY-MM-DDTHH:MM:SS' — defaults to right now.
+#     search_days: how many days ahead to scan.
+#     work_hours_start/end: only suggest slots within working hours (24h format).
+#     """
+#     now      = _utcnow()
+#     start_dt = datetime.strptime(search_from, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=_tz.utc) if search_from else now
+#     end_dt   = start_dt + timedelta(days=search_days)
 
-@mcp.tool()
-def calendar_get_todays_events(calendar_id: str = "primary") -> list:
-    """Get all events scheduled for today."""
-    today = _utcnow().strftime("%Y-%m-%d")
-    return calendar_list_events_on_date(date=today, calendar_id=calendar_id)
+#     body = {
+#         "timeMin":  start_dt.isoformat(),
+#         "timeMax":  end_dt.isoformat(),
+#         "timeZone": tz,
+#         "items":    [{"id": email} for email in emails],
+#     }
+#     result    = get_calendar().freebusy().query(body=body).execute()
+#     calendars = result.get("calendars", {})
+
+#     all_busy = []
+#     for email in emails:
+#         for slot in calendars.get(email, {}).get("busy", []):
+#             all_busy.append((
+#                 datetime.fromisoformat(slot["start"]),
+#                 datetime.fromisoformat(slot["end"]),
+#             ))
+#     all_busy.sort()
+
+#     duration  = timedelta(minutes=duration_minutes)
+#     candidate = start_dt
+
+#     while candidate < end_dt:
+#         if not (work_hours_start <= candidate.hour < work_hours_end):
+#             if candidate.hour >= work_hours_end:
+#                 candidate = (candidate + timedelta(days=1)).replace(
+#                     hour=work_hours_start, minute=0, second=0, microsecond=0
+#                 )
+#             else:
+#                 candidate = candidate.replace(
+#                     hour=work_hours_start, minute=0, second=0, microsecond=0
+#                 )
+#             continue
+
+#         slot_end = candidate + duration
+#         if slot_end.hour > work_hours_end:
+#             candidate = (candidate + timedelta(days=1)).replace(
+#                 hour=work_hours_start, minute=0, second=0, microsecond=0
+#             )
+#             continue
+
+#         conflict = any(b_start < slot_end and b_end > candidate for b_start, b_end in all_busy)
+#         if not conflict:
+#             return {
+#                 "found":              True,
+#                 "suggested_start":    candidate.isoformat(),
+#                 "suggested_end":      slot_end.isoformat(),
+#                 "duration_minutes":   duration_minutes,
+#                 "all_attendees_free": True,
+#             }
+#         candidate += timedelta(minutes=30)
+
+#     return {"found": False, "message": f"No free slot found in the next {search_days} days"}
 
 
-@mcp.tool()
-def calendar_get_this_weeks_events(calendar_id: str = "primary") -> list:
-    """Get all events for the current week (next 7 days)."""
-    return calendar_list_upcoming_events(max_results=50, calendar_id=calendar_id, days_ahead=7)
+# # ── RECURRING EVENTS ──────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def calendar_create_recurring_event(
+#     title: str,
+#     start_datetime: str,
+#     end_datetime: str,
+#     recurrence_rule: str,
+#     description: str = "",
+#     location: str = "",
+#     attendees: list = None,
+#     tz: str = "Asia/Karachi",
+#     calendar_id: str = "primary",
+# ) -> dict:
+#     """
+#     Create a recurring calendar event.
+#     recurrence_rule examples:
+#       'RRULE:FREQ=DAILY;COUNT=5'
+#       'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR'
+#       'RRULE:FREQ=MONTHLY;BYMONTHDAY=1'
+#     start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS'
+#     """
+#     body = {
+#         "summary":     title,
+#         "description": description,
+#         "location":    location,
+#         "start":       {"dateTime": start_datetime, "timeZone": tz},
+#         "end":         {"dateTime": end_datetime,   "timeZone": tz},
+#         "recurrence":  [recurrence_rule],
+#     }
+#     if attendees:
+#         body["attendees"] = [{"email": a} for a in attendees]
+#     event = get_calendar().events().insert(
+#         calendarId=calendar_id,
+#         body=body,
+#         sendUpdates="all" if attendees else "none",
+#     ).execute()
+#     return _fmt_event(event)
 
 
-@mcp.tool()
-def calendar_respond_to_event(
-    event_id: str,
-    response: str,
-    calendar_id: str = "primary",
-) -> dict:
-    """
-    Respond to a calendar event invitation.
-    response: 'accepted', 'declined', or 'tentative'
-    """
-    svc     = get_calendar()
-    current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
-    me      = svc.calendars().get(calendarId="primary").execute().get("id", "")
-    for attendee in current.get("attendees", []):
-        if attendee.get("email") == me:
-            attendee["responseStatus"] = response
-            break
-    updated = svc.events().update(
-        calendarId=calendar_id, eventId=event_id, body=current
-    ).execute()
-    return {"event_id": event_id, "response": response, "updated": True}
+# # ── QUICK HELPERS ─────────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def calendar_get_todays_events(calendar_id: str = "primary") -> list:
+#     """Get all events scheduled for today."""
+#     today = _utcnow().strftime("%Y-%m-%d")
+#     return calendar_list_events_on_date(date=today, calendar_id=calendar_id)
+
+
+# @mcp.tool()
+# def calendar_get_this_weeks_events(calendar_id: str = "primary") -> list:
+#     """Get all events for the current week (next 7 days)."""
+#     return calendar_list_upcoming_events(max_results=50, calendar_id=calendar_id, days_ahead=7)
+
+
+# @mcp.tool()
+# def calendar_respond_to_event(
+#     event_id: str,
+#     response: str,
+#     calendar_id: str = "primary",
+# ) -> dict:
+#     """
+#     Respond to a calendar event invitation.
+#     response: 'accepted', 'declined', or 'tentative'
+#     """
+#     svc     = get_calendar()
+#     current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
+#     me      = svc.calendars().get(calendarId="primary").execute().get("id", "")
+#     for attendee in current.get("attendees", []):
+#         if attendee.get("email") == me:
+#             attendee["responseStatus"] = response
+#             break
+#     updated = svc.events().update(
+#         calendarId=calendar_id, eventId=event_id, body=current
+#     ).execute()
+#     return {"event_id": event_id, "response": response, "updated": True}
 
 # ══════════════════════════════════════════════════════════════════════════════
 # GOOGLE FORMS
@@ -2715,159 +2718,591 @@ def calendar_respond_to_event(
 # No extra setup needed — uses your existing calendar_token.json
 # ══════════════════════════════════════════════════════════════════════════════
 
+# @mcp.tool()
+# def meet_create_link(
+#     title: str,
+#     start_datetime: str,
+#     end_datetime: str,
+#     attendees: list = None,
+#     description: str = "",
+#     tz: str = "Asia/Karachi",
+#     calendar_id: str = "primary",
+# ) -> dict:
+#     """
+#     Create a Google Meet link by creating a Calendar event with conferencing.
+#     start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS' e.g. '2026-03-20T14:00:00'
+#     attendees: list of email strings — they will receive a calendar invite with the Meet link.
+#     Returns the Meet link, event ID, and calendar link.
+#     """
+#     import uuid
+#     body = {
+#         "summary":     title,
+#         "description": description,
+#         "start":       {"dateTime": start_datetime, "timeZone": tz},
+#         "end":         {"dateTime": end_datetime,   "timeZone": tz},
+#         "conferenceData": {
+#             "createRequest": {
+#                 "requestId":             str(uuid.uuid4()),
+#                 "conferenceSolutionKey": {"type": "hangoutsMeet"},
+#             }
+#         },
+#     }
+#     if attendees:
+#         body["attendees"] = [{"email": a} for a in attendees]
+
+#     event = get_calendar().events().insert(
+#         calendarId=calendar_id,
+#         body=body,
+#         conferenceDataVersion=1,
+#         sendUpdates="all" if attendees else "none",
+#     ).execute()
+
+#     meet_link = event.get("hangoutLink", "")
+#     return {
+#         "title":        title,
+#         "meet_link":    meet_link,
+#         "event_id":     event.get("id", ""),
+#         "start":        start_datetime,
+#         "end":          end_datetime,
+#         "attendees":    attendees or [],
+#         "calendar_url": event.get("htmlLink", ""),
+#     }
+
+
+# @mcp.tool()
+# def meet_get_link_from_event(event_id: str, calendar_id: str = "primary") -> dict:
+#     """
+#     Get the Google Meet link from an existing calendar event.
+#     event_id: get this from calendar_create_event or calendar_list_upcoming_events.
+#     """
+#     event     = get_calendar().events().get(calendarId=calendar_id, eventId=event_id).execute()
+#     meet_link = event.get("hangoutLink", "")
+#     if not meet_link:
+#         return {
+#             "error":    "No Meet link found on this event.",
+#             "event_id": event_id,
+#             "title":    event.get("summary", ""),
+#             "hint":     "The event was not created with conferencing enabled.",
+#         }
+#     return {
+#         "event_id":     event_id,
+#         "title":        event.get("summary", ""),
+#         "meet_link":    meet_link,
+#         "start":        event.get("start", {}).get("dateTime", ""),
+#         "end":          event.get("end",   {}).get("dateTime", ""),
+#         "attendees":    [a.get("email", "") for a in event.get("attendees", [])],
+#         "calendar_url": event.get("htmlLink", ""),
+#     }
+
+
+# @mcp.tool()
+# def meet_list_upcoming(max_results: int = 10, calendar_id: str = "primary") -> list:
+#     """
+#     List all upcoming calendar events that have a Google Meet link attached.
+#     """
+#     from datetime import datetime
+#     now = datetime.now(_tz.utc).isoformat()
+#     result = get_calendar().events().list(
+#         calendarId=calendar_id,
+#         timeMin=now,
+#         maxResults=max_results * 3,   # fetch extra since we filter
+#         singleEvents=True,
+#         orderBy="startTime",
+#     ).execute()
+
+#     meetings = []
+#     for e in result.get("items", []):
+#         meet_link = e.get("hangoutLink", "")
+#         if not meet_link:
+#             continue
+#         meetings.append({
+#             "event_id":   e.get("id", ""),
+#             "title":      e.get("summary", "(no title)"),
+#             "start":      e.get("start", {}).get("dateTime", ""),
+#             "end":        e.get("end",   {}).get("dateTime", ""),
+#             "meet_link":  meet_link,
+#             "attendees":  [a.get("email", "") for a in e.get("attendees", [])],
+#         })
+#         if len(meetings) >= max_results:
+#             break
+
+#     return meetings
+
+
+# @mcp.tool()
+# def meet_cancel(event_id: str, calendar_id: str = "primary") -> dict:
+#     """
+#     Cancel a Google Meet by deleting its calendar event.
+#     Attendees will receive a cancellation notification.
+#     """
+#     get_calendar().events().delete(
+#         calendarId=calendar_id,
+#         eventId=event_id,
+#         sendUpdates="all",
+#     ).execute()
+#     return {"cancelled": True, "event_id": event_id}
+
+
+# @mcp.tool()
+# def meet_add_attendees(event_id: str, emails: list, calendar_id: str = "primary") -> dict:
+#     """
+#     Add attendees to an existing Google Meet event and send them the invite + Meet link.
+#     """
+#     svc     = get_calendar()
+#     current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
+#     existing = [a["email"] for a in current.get("attendees", [])]
+#     for email in emails:
+#         if email not in existing:
+#             current.setdefault("attendees", []).append({"email": email})
+
+#     updated = svc.events().update(
+#         calendarId=calendar_id,
+#         eventId=event_id,
+#         body=current,
+#         sendUpdates="all",
+#     ).execute()
+
+#     return {
+#         "event_id":    event_id,
+#         "title":       updated.get("summary", ""),
+#         "meet_link":   updated.get("hangoutLink", ""),
+#         "invited":     emails,
+#         "all_attendees": [a.get("email", "") for a in updated.get("attendees", [])],
+#     }
+
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# META — FACEBOOK + INSTAGRAM + THREADS
+# ══════════════════════════════════════════════════════════════════════════════
+# Auth: API tokens (NOT OAuth — uses env variables)
+# Setup:
+#   set META_ACCESS_TOKEN=your_long_lived_user_token
+#   set META_PAGE_ID=your_facebook_page_id
+#   set META_PAGE_TOKEN=your_page_specific_token
+#   set INSTAGRAM_ACCOUNT_ID=your_instagram_business_account_id
+#
+# Requirements:
+#   pip install requests
+# ══════════════════════════════════════════════════════════════════════════════
+ 
+import requests as _requests
+ 
+META_ACCESS_TOKEN    = os.environ.get("META_ACCESS_TOKEN", "")
+META_PAGE_ID         = os.environ.get("META_PAGE_ID", "")
+INSTAGRAM_ACCOUNT_ID = os.environ.get("INSTAGRAM_ACCOUNT_ID", "")
+META_BASE            = "https://graph.facebook.com/v19.0"
+ 
+# Cache for page token — fetched fresh on first use
+_page_token_cache = None
+ 
+ 
+def _get_page_token() -> str:
+    """
+    Always fetch a fresh page token using the user token + direct page access.
+    This is more reliable than storing META_PAGE_TOKEN as an env variable.
+    Caches the result for the session.
+    """
+    global _page_token_cache
+    if _page_token_cache:
+        return _page_token_cache
+    if not META_ACCESS_TOKEN or not META_PAGE_ID:
+        raise ValueError("META_ACCESS_TOKEN and META_PAGE_ID env variables must be set.")
+    r = _requests.get(f"{META_BASE}/{META_PAGE_ID}", params={
+        "fields":       "access_token",
+        "access_token": META_ACCESS_TOKEN,
+    })
+    token = r.json().get("access_token", "")
+    if not token:
+        raise ValueError(f"Could not fetch page token. Response: {r.json()}")
+    _page_token_cache = token
+    return token
+ 
+ 
+def _meta_get(endpoint: str, params: dict = None, token: str = None) -> dict:
+    """Make a GET request to the Meta Graph API."""
+    params = params or {}
+    params["access_token"] = token or _get_page_token()
+    r = _requests.get(f"{META_BASE}/{endpoint}", params=params)
+    return r.json()
+ 
+ 
+def _meta_post(endpoint: str, data: dict = None, token: str = None) -> dict:
+    """Make a POST request to the Meta Graph API."""
+    data = data or {}
+    data["access_token"] = token or _get_page_token()
+    r = _requests.post(f"{META_BASE}/{endpoint}", data=data)
+    return r.json()
+ 
+ 
+def _meta_delete(endpoint: str, token: str = None) -> dict:
+    """Make a DELETE request to the Meta Graph API."""
+    r = _requests.delete(f"{META_BASE}/{endpoint}", params={
+        "access_token": token or _get_page_token()
+    })
+    return r.json()
+ 
+ 
+def _check_meta_env():
+    """Raise if required env variables are missing."""
+    if not META_ACCESS_TOKEN:
+        raise ValueError("META_ACCESS_TOKEN env variable not set.")
+    if not META_PAGE_ID:
+        raise ValueError("META_PAGE_ID env variable not set.")
+ 
+ 
+# ── FACEBOOK PAGE ─────────────────────────────────────────────────────────────
+ 
 @mcp.tool()
-def meet_create_link(
-    title: str,
-    start_datetime: str,
-    end_datetime: str,
-    attendees: list = None,
-    description: str = "",
-    tz: str = "Asia/Karachi",
-    calendar_id: str = "primary",
-) -> dict:
-    """
-    Create a Google Meet link by creating a Calendar event with conferencing.
-    start_datetime / end_datetime: 'YYYY-MM-DDTHH:MM:SS' e.g. '2026-03-20T14:00:00'
-    attendees: list of email strings — they will receive a calendar invite with the Meet link.
-    Returns the Meet link, event ID, and calendar link.
-    """
-    import uuid
-    body = {
-        "summary":     title,
-        "description": description,
-        "start":       {"dateTime": start_datetime, "timeZone": tz},
-        "end":         {"dateTime": end_datetime,   "timeZone": tz},
-        "conferenceData": {
-            "createRequest": {
-                "requestId":             str(uuid.uuid4()),
-                "conferenceSolutionKey": {"type": "hangoutsMeet"},
-            }
-        },
-    }
-    if attendees:
-        body["attendees"] = [{"email": a} for a in attendees]
-
-    event = get_calendar().events().insert(
-        calendarId=calendar_id,
-        body=body,
-        conferenceDataVersion=1,
-        sendUpdates="all" if attendees else "none",
-    ).execute()
-
-    meet_link = event.get("hangoutLink", "")
-    return {
-        "title":        title,
-        "meet_link":    meet_link,
-        "event_id":     event.get("id", ""),
-        "start":        start_datetime,
-        "end":          end_datetime,
-        "attendees":    attendees or [],
-        "calendar_url": event.get("htmlLink", ""),
-    }
-
-
+def fb_get_page_info() -> dict:
+    """Get details about your Facebook Page — name, followers, category, about."""
+    _check_meta_env()
+    return _meta_get(META_PAGE_ID, {
+        "fields": "id,name,about,category,fan_count,followers_count,website,phone,emails,link"
+    })
+ 
+ 
 @mcp.tool()
-def meet_get_link_from_event(event_id: str, calendar_id: str = "primary") -> dict:
-    """
-    Get the Google Meet link from an existing calendar event.
-    event_id: get this from calendar_create_event or calendar_list_upcoming_events.
-    """
-    event     = get_calendar().events().get(calendarId=calendar_id, eventId=event_id).execute()
-    meet_link = event.get("hangoutLink", "")
-    if not meet_link:
-        return {
-            "error":    "No Meet link found on this event.",
-            "event_id": event_id,
-            "title":    event.get("summary", ""),
-            "hint":     "The event was not created with conferencing enabled.",
-        }
-    return {
-        "event_id":     event_id,
-        "title":        event.get("summary", ""),
-        "meet_link":    meet_link,
-        "start":        event.get("start", {}).get("dateTime", ""),
-        "end":          event.get("end",   {}).get("dateTime", ""),
-        "attendees":    [a.get("email", "") for a in event.get("attendees", [])],
-        "calendar_url": event.get("htmlLink", ""),
-    }
-
-
+def fb_list_posts(max_results: int = 10) -> list:
+    """List recent posts on your Facebook Page."""
+    _check_meta_env()
+    result = _meta_get(f"{META_PAGE_ID}/posts", {
+        "fields": "id,message,story,created_time,permalink_url,full_picture,likes.summary(true),comments.summary(true)",
+        "limit":  max_results,
+    })
+    return result.get("data", [])
+ 
+ 
 @mcp.tool()
-def meet_list_upcoming(max_results: int = 10, calendar_id: str = "primary") -> list:
+def fb_create_post(message: str, link: str = None) -> dict:
     """
-    List all upcoming calendar events that have a Google Meet link attached.
+    Create a new post on your Facebook Page.
+    message: the text content of the post.
+    link: optional URL to attach to the post.
     """
-    from datetime import datetime
-    now = datetime.now(_tz.utc).isoformat()
-    result = get_calendar().events().list(
-        calendarId=calendar_id,
-        timeMin=now,
-        maxResults=max_results * 3,   # fetch extra since we filter
-        singleEvents=True,
-        orderBy="startTime",
-    ).execute()
-
-    meetings = []
-    for e in result.get("items", []):
-        meet_link = e.get("hangoutLink", "")
-        if not meet_link:
-            continue
-        meetings.append({
-            "event_id":   e.get("id", ""),
-            "title":      e.get("summary", "(no title)"),
-            "start":      e.get("start", {}).get("dateTime", ""),
-            "end":        e.get("end",   {}).get("dateTime", ""),
-            "meet_link":  meet_link,
-            "attendees":  [a.get("email", "") for a in e.get("attendees", [])],
-        })
-        if len(meetings) >= max_results:
-            break
-
-    return meetings
-
-
+    _check_meta_env()
+    data = {"message": message}
+    if link:
+        data["link"] = link
+    return _meta_post(f"{META_PAGE_ID}/feed", data)
+ 
+ 
 @mcp.tool()
-def meet_cancel(event_id: str, calendar_id: str = "primary") -> dict:
-    """
-    Cancel a Google Meet by deleting its calendar event.
-    Attendees will receive a cancellation notification.
-    """
-    get_calendar().events().delete(
-        calendarId=calendar_id,
-        eventId=event_id,
-        sendUpdates="all",
-    ).execute()
-    return {"cancelled": True, "event_id": event_id}
-
-
+def fb_delete_post(post_id: str) -> dict:
+    """Delete a post from your Facebook Page by its post ID."""
+    _check_meta_env()
+    return _meta_delete(post_id)
+ 
+ 
 @mcp.tool()
-def meet_add_attendees(event_id: str, emails: list, calendar_id: str = "primary") -> dict:
+def fb_get_post(post_id: str) -> dict:
+    """Get details of a specific Facebook post including likes and comments."""
+    _check_meta_env()
+    return _meta_get(post_id, {
+        "fields": "id,message,created_time,permalink_url,full_picture,likes.summary(true),comments.summary(true),shares"
+    })
+ 
+ 
+@mcp.tool()
+def fb_list_comments(post_id: str, max_results: int = 20) -> list:
+    """List comments on a Facebook post."""
+    _check_meta_env()
+    result = _meta_get(f"{post_id}/comments", {
+        "fields": "id,message,from,created_time,like_count",
+        "limit":  max_results,
+    })
+    return result.get("data", [])
+ 
+ 
+@mcp.tool()
+def fb_reply_to_comment(comment_id: str, message: str) -> dict:
+    """Reply to a comment on a Facebook post."""
+    _check_meta_env()
+    return _meta_post(f"{comment_id}/comments", {"message": message})
+ 
+ 
+@mcp.tool()
+def fb_like_post(post_id: str) -> dict:
+    """Like a Facebook post."""
+    _check_meta_env()
+    return _meta_post(f"{post_id}/likes")
+ 
+ 
+@mcp.tool()
+def fb_get_page_insights(metric: str = "page_impressions,page_engaged_users,page_fans", period: str = "day") -> dict:
     """
-    Add attendees to an existing Google Meet event and send them the invite + Meet link.
+    Get analytics/insights for your Facebook Page.
+    metric: comma-separated metrics e.g.
+      'page_impressions'       — total reach
+      'page_engaged_users'     — people who engaged
+      'page_fans'              — total page likes
+      'page_views_total'       — page views
+      'page_post_engagements'  — post engagements
+    period: 'day', 'week', 'month', 'lifetime'
     """
-    svc     = get_calendar()
-    current = svc.events().get(calendarId=calendar_id, eventId=event_id).execute()
-    existing = [a["email"] for a in current.get("attendees", [])]
-    for email in emails:
-        if email not in existing:
-            current.setdefault("attendees", []).append({"email": email})
-
-    updated = svc.events().update(
-        calendarId=calendar_id,
-        eventId=event_id,
-        body=current,
-        sendUpdates="all",
-    ).execute()
-
-    return {
-        "event_id":    event_id,
-        "title":       updated.get("summary", ""),
-        "meet_link":   updated.get("hangoutLink", ""),
-        "invited":     emails,
-        "all_attendees": [a.get("email", "") for a in updated.get("attendees", [])],
-    }
-
-
+    _check_meta_env()
+    return _meta_get(f"{META_PAGE_ID}/insights", {
+        "metric": metric,
+        "period": period,
+    })
+ 
+ 
+@mcp.tool()
+def fb_send_message(recipient_id: str, message: str) -> dict:
+    """
+    Send a Messenger message from your Page to a user.
+    recipient_id: the Facebook user ID of the recipient.
+    Note: user must have messaged your Page first (24-hour messaging window rule).
+    """
+    _check_meta_env()
+    return _meta_post(f"{META_PAGE_ID}/messages", {
+        "recipient": f'{{"id":"{recipient_id}"}}',
+        "message":   f'{{"text":"{message}"}}',
+    })
+ 
+ 
+@mcp.tool()
+def fb_get_conversations() -> list:
+    """Get recent Messenger conversations on your Facebook Page."""
+    _check_meta_env()
+    result = _meta_get(f"{META_PAGE_ID}/conversations", {
+        "fields": "id,participants,updated_time,message_count,unread_count"
+    })
+    return result.get("data", [])
+ 
+ 
+@mcp.tool()
+def fb_get_conversation_messages(conversation_id: str, max_results: int = 20) -> list:
+    """Get messages in a specific Messenger conversation."""
+    _check_meta_env()
+    result = _meta_get(f"{conversation_id}/messages", {
+        "fields": "id,message,from,created_time",
+        "limit":  max_results,
+    })
+    return result.get("data", [])
+ 
+ 
+# ── INSTAGRAM ─────────────────────────────────────────────────────────────────
+ 
+@mcp.tool()
+def ig_get_profile() -> dict:
+    """Get your Instagram Business account profile details."""
+    if not INSTAGRAM_ACCOUNT_ID:
+        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+    return _meta_get(INSTAGRAM_ACCOUNT_ID, {
+        "fields": "id,name,username,biography,followers_count,follows_count,media_count,profile_picture_url,website"
+    })
+ 
+ 
+@mcp.tool()
+def ig_list_posts(max_results: int = 10) -> list:
+    """List recent posts on your Instagram account."""
+    if not INSTAGRAM_ACCOUNT_ID:
+        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+    result = _meta_get(f"{INSTAGRAM_ACCOUNT_ID}/media", {
+        "fields": "id,caption,media_type,media_url,permalink,thumbnail_url,timestamp,like_count,comments_count",
+        "limit":  max_results,
+    })
+    return result.get("data", [])
+ 
+ 
+@mcp.tool()
+def ig_get_post(media_id: str) -> dict:
+    """Get details of a specific Instagram post."""
+    return _meta_get(media_id, {
+        "fields": "id,caption,media_type,media_url,permalink,timestamp,like_count,comments_count"
+    })
+ 
+ 
+@mcp.tool()
+def ig_create_photo_post(image_url: str, caption: str = "") -> dict:
+    """
+    Create a new Instagram photo post.
+    image_url: publicly accessible URL of the image to post.
+    caption: post caption text (can include hashtags).
+    Note: image must be publicly accessible via HTTPS.
+    """
+    if not INSTAGRAM_ACCOUNT_ID:
+        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+ 
+    # Step 1: Create media container
+    container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
+        "image_url": image_url,
+        "caption":   caption,
+    })
+    container_id = container.get("id")
+    if not container_id:
+        return {"error": "Failed to create media container", "details": container}
+ 
+    # Step 2: Publish the container
+    result = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media_publish", {
+        "creation_id": container_id,
+    })
+    return {"published": True, "media_id": result.get("id"), "container_id": container_id}
+ 
+ 
+@mcp.tool()
+def ig_create_video_post(video_url: str, caption: str = "") -> dict:
+    """
+    Create a new Instagram video/Reel post.
+    video_url: publicly accessible URL of the video to post.
+    caption: post caption text.
+    """
+    if not INSTAGRAM_ACCOUNT_ID:
+        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+ 
+    container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
+        "video_url":  video_url,
+        "caption":    caption,
+        "media_type": "REELS",
+    })
+    container_id = container.get("id")
+    if not container_id:
+        return {"error": "Failed to create video container", "details": container}
+ 
+    result = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media_publish", {
+        "creation_id": container_id,
+    })
+    return {"published": True, "media_id": result.get("id"), "container_id": container_id}
+ 
+ 
+@mcp.tool()
+def ig_list_comments(media_id: str, max_results: int = 20) -> list:
+    """List comments on an Instagram post."""
+    result = _meta_get(f"{media_id}/comments", {
+        "fields": "id,text,username,timestamp,like_count,replies",
+        "limit":  max_results,
+    })
+    return result.get("data", [])
+ 
+ 
+@mcp.tool()
+def ig_reply_to_comment(comment_id: str, message: str) -> dict:
+    """Reply to a comment on an Instagram post."""
+    if not INSTAGRAM_ACCOUNT_ID:
+        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+    return _meta_post(f"{comment_id}/replies", {"message": message})
+ 
+ 
+@mcp.tool()
+def ig_delete_comment(comment_id: str) -> dict:
+    """Delete a comment on your Instagram post."""
+    return _meta_delete(comment_id)
+ 
+ 
+@mcp.tool()
+def ig_get_insights(media_id: str) -> dict:
+    """
+    Get insights/analytics for a specific Instagram post.
+    Returns impressions, reach, likes, comments, shares, saves.
+    """
+    return _meta_get(f"{media_id}/insights", {
+        "metric": "impressions,reach,likes,comments,shares,saved,total_interactions"
+    })
+ 
+ 
+@mcp.tool()
+def ig_get_account_insights(period: str = "day", days: int = 7) -> dict:
+    """
+    Get account-level Instagram insights.
+    period: 'day', 'week', 'month'
+    days: how many days of data to retrieve (max 30)
+    """
+    if not INSTAGRAM_ACCOUNT_ID:
+        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+    import time
+    since = int(time.time()) - (days * 86400)
+    return _meta_get(f"{INSTAGRAM_ACCOUNT_ID}/insights", {
+        "metric": "impressions,reach,profile_views,follower_count,accounts_engaged",
+        "period": period,
+        "since":  since,
+    })
+ 
+ 
+@mcp.tool()
+def ig_get_mentions() -> list:
+    """Get posts and comments where your Instagram account is mentioned."""
+    if not INSTAGRAM_ACCOUNT_ID:
+        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+    result = _meta_get(f"{INSTAGRAM_ACCOUNT_ID}/tags", {
+        "fields": "id,caption,media_type,permalink,timestamp"
+    })
+    return result.get("data", [])
+ 
+ 
+# ── THREADS ───────────────────────────────────────────────────────────────────
+ 
+@mcp.tool()
+def threads_get_profile() -> dict:
+    """Get your Threads profile details."""
+    return _meta_get("me", {
+        "fields": "id,name,username,threads_profile_picture_url,threads_biography",
+    }, token=META_ACCESS_TOKEN)
+ 
+ 
+@mcp.tool()
+def threads_list_posts(max_results: int = 10) -> list:
+    """List your recent Threads posts."""
+    result = _meta_get("me/threads", {
+        "fields": "id,text,timestamp,permalink,likes{summary},replies{summary}",
+        "limit":  max_results,
+    }, token=META_ACCESS_TOKEN)
+    return result.get("data", [])
+ 
+ 
+@mcp.tool()
+def threads_create_post(text: str, image_url: str = None, reply_to_id: str = None) -> dict:
+    """
+    Create a new Threads post.
+    text: the post text content.
+    image_url: optional public image URL to attach.
+    reply_to_id: optional thread post ID to reply to.
+    """
+    user_id = _meta_get("me", {"fields": "id"}, token=META_ACCESS_TOKEN).get("id")
+    if not user_id:
+        return {"error": "Could not get user ID for Threads"}
+ 
+    # Step 1: Create container
+    data = {"text": text, "media_type": "TEXT"}
+    if image_url:
+        data["image_url"]  = image_url
+        data["media_type"] = "IMAGE"
+    if reply_to_id:
+        data["reply_to_id"] = reply_to_id
+ 
+    container = _meta_post(f"{user_id}/threads", data, token=META_ACCESS_TOKEN)
+    container_id = container.get("id")
+    if not container_id:
+        return {"error": "Failed to create Threads container", "details": container}
+ 
+    # Step 2: Publish
+    result = _meta_post(f"{user_id}/threads_publish", {
+        "creation_id": container_id
+    }, token=META_ACCESS_TOKEN)
+    return {"published": True, "thread_id": result.get("id"), "text": text}
+ 
+ 
+@mcp.tool()
+def threads_delete_post(thread_id: str) -> dict:
+    """Delete a Threads post."""
+    return _meta_delete(thread_id, token=META_ACCESS_TOKEN)
+ 
+ 
+@mcp.tool()
+def threads_get_replies(thread_id: str) -> list:
+    """Get replies to a specific Threads post."""
+    result = _meta_get(f"{thread_id}/replies", {
+        "fields": "id,text,username,timestamp"
+    }, token=META_ACCESS_TOKEN)
+    return result.get("data", [])
+ 
+ 
+@mcp.tool()
+def threads_get_insights(thread_id: str) -> dict:
+    """Get insights for a Threads post — views, likes, replies, reposts, quotes."""
+    return _meta_get(f"{thread_id}/insights", {
+        "metric": "views,likes,replies,reposts,quotes"
+    }, token=META_ACCESS_TOKEN)
 
 # ══════════════════════════════════════════════════════════════════════════════
 # ENTRY POINT
