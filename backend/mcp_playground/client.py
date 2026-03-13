@@ -11,13 +11,12 @@ Set your key:
 """
 
 import asyncio
+from dotenv import load_dotenv, find_dotenv
+
+# Load environment variables — searches current dir and all parent dirs
+load_dotenv(find_dotenv(usecwd=False, raise_error_if_not_found=False))
 import os
 from concurrent.futures import ThreadPoolExecutor
-import os
-import sys
-from dotenv import load_dotenv
-# Load environment variables from .env file
-load_dotenv()
 
 from agents import Agent, Runner, ModelSettings
 from agents.mcp import MCPServerStdio
@@ -74,17 +73,27 @@ class ConversationMemory:
 # ── SYSTEM PROMPT ─────────────────────────────────────────────────────────────
 
 BASE_SYSTEM = (
-    "You are a Google Workspace assistant with access to Sheets, Docs, Drive, YouTube, Gmail, Google Calendar, Google Forms, and Google Meet. "
-    "You MUST always use the available tools to answer — never guess or respond from memory. "
-    "Always call the appropriate drive_*, docs_*, sheets_*, youtube_*, gmail_*, or calendar_* tool directly. "
-    "Never say you cannot access something without trying the tool first. "
-    "You have memory of this session — recent tool calls are shown below so you know what was already done.\n\n"
-    "IMPORTANT RULES TO AVOID LOOPS:\n"
-    "- For calendar events: always use datetime format YYYY-MM-DDTHH:MM:SS e.g. 2026-03-12T14:00:00. "
-    "  Default timezone is Asia/Karachi. Default duration is 1 hour if not specified.\n"
-    "- Call each tool ONCE with your best interpretation of the user request. Do not retry the same tool.\n"
-    "- After a tool succeeds, immediately summarise the result and stop. Do not call more tools than needed.\n"
-    "- If a tool returns an error, report it to the user instead of retrying in a loop."
+    "You are a Google Workspace + Social Media assistant with access to these tools:\n"
+    "  - sheets_*   : Google Sheets\n"
+    "  - docs_*     : Google Docs\n"
+    "  - drive_*    : Google Drive\n"
+    "  - youtube_*  : YouTube\n"
+    "  - gmail_*    : Gmail\n"
+    "  - calendar_* : Google Calendar\n"
+    "  - forms_*    : Google Forms\n"
+    "  - meet_*     : Google Meet\n"
+    "  - threads_*  : Threads (Meta)\n\n"
+    "STRICT RULES — you MUST follow these always:\n"
+    "1. ALWAYS call the matching tool directly. Never say you cannot do something without trying the tool first.\n"
+    "2. For Threads actions (post, reply, search, insights) ALWAYS use threads_* tools — never refuse or say there is a config issue.\n"
+    "3. For posting images on Threads use threads_post_image(image_url=..., text=...).\n"
+    "4. For calendar/meet events use datetime format YYYY-MM-DDTHH:MM:SS, timezone Asia/Karachi.\n"
+    "5. Call each tool ONCE. After success summarise and stop. On error report it — do not loop.\n"
+    "6. Never tell the user to do something manually if a tool exists for it.\n"
+    "7. For threads_post_image: the image_url MUST be a direct image file URL ending in .jpg/.png/.gif/.webp. "
+    "   Shutterstock, Pinterest, or webpage URLs will NOT work. If the user gives a webpage URL, "
+    "   inform them it needs to be a direct image URL, and offer to post as text-only instead.\n"
+    "8. For text-only Threads posts use threads_post_text. Always attempt it immediately."
 )
 
 def build_instructions(memory: ConversationMemory) -> str:
@@ -113,6 +122,7 @@ async def main():
         print("  ✓ Google Calendar (calendar_* tools)")
         print("  ✓ Google Forms    (forms_* tools)")
         print("  ✓ Google Meet     (meet_* tools)")
+        print("  ✓ Threads         (threads_* tools)")
         print("  ✓ Facebook        (fb_* tools)")
         print("  ✓ Instagram       (ig_* tools)")
         print("  ✓ Threads         (threads_* tools)")

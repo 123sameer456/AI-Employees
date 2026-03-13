@@ -1,5 +1,5 @@
 """
-MCP Server — Google Workspace (Sheets + Docs + Drive + YouTube + Gmail + Calendar)
+MCP Server — Google Workspace (Sheets + Docs + Drive + YouTube + Gmail + Calendar + Forms)
 Run with: python server.py
 
 Requirements:
@@ -11,10 +11,12 @@ Auth:
 
 import os
 import sys
-from dotenv import load_dotenv
+from dotenv import load_dotenv, find_dotenv
 
-# Load environment variables from .env file
-load_dotenv()
+# Load environment variables — searches current dir and all parent dirs
+load_dotenv(find_dotenv(usecwd=False, raise_error_if_not_found=False))
+
+
 # ── Lazy import cache — heavy libs loaded only on first tool call ─────────────
 _gspread       = None
 _build         = None
@@ -42,7 +44,7 @@ from fastmcp import FastMCP
 
 mcp = FastMCP(
     name="google-workspace",
-    instructions="Control Google Sheets, Google Docs, Google Drive, YouTube, Gmail, Google Calendar, Google Forms and Google Meet."
+    instructions="Control Google Sheets, Docs, Drive, YouTube, Gmail, Calendar, Forms, and Google Meet."
 )
 
 # SCOPES = [
@@ -54,9 +56,9 @@ mcp = FastMCP(
 # TOKEN_FILE       = r"tokens\gsheet_token.json"
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# GOOGLE AUTH
-# ══════════════════════════════════════════════════════════════════════════════
+# # ══════════════════════════════════════════════════════════════════════════════
+# # AUTH
+# # ══════════════════════════════════════════════════════════════════════════════
 
 # def get_creds():
 #     creds = None
@@ -88,9 +90,9 @@ mcp = FastMCP(
 #     return build("drive", "v3", credentials=get_creds())
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# GOOGLE SHEETS
-# ══════════════════════════════════════════════════════════════════════════════
+# # ══════════════════════════════════════════════════════════════════════════════
+# # GOOGLE SHEETS
+# # ══════════════════════════════════════════════════════════════════════════════
 
 # @mcp.tool()
 # def sheets_create_spreadsheet(title: str) -> dict:
@@ -2036,15 +2038,15 @@ mcp = FastMCP(
 #     ).execute()
 #     return {"event_id": event_id, "response": response, "updated": True}
 
-# ══════════════════════════════════════════════════════════════════════════════
-# GOOGLE FORMS
-# ══════════════════════════════════════════════════════════════════════════════
-# Extra setup:
-#   1. Enable "Google Forms API" in Google Cloud Console
-#   2. Run forms_auth.py once to generate tokens\forms_token.json
-#
-# Note: Google Forms API uses a special discovery URL — we pass it explicitly
-# ══════════════════════════════════════════════════════════════════════════════
+# # ══════════════════════════════════════════════════════════════════════════════
+# # GOOGLE FORMS
+# # ══════════════════════════════════════════════════════════════════════════════
+# # Extra setup:
+# #   1. Enable "Google Forms API" in Google Cloud Console
+# #   2. Run forms_auth.py once to generate tokens\forms_token.json
+# #
+# # Note: Google Forms API uses a special discovery URL — we pass it explicitly
+# # ══════════════════════════════════════════════════════════════════════════════
 
 # FORMS_SCOPES = [
 #     "https://www.googleapis.com/auth/forms.body",
@@ -2710,13 +2712,13 @@ mcp = FastMCP(
 #         "summary":        summary,
 #     }
 
+# # ══════════════════════════════════════════════════════════════════════════════
 
-
-# ══════════════════════════════════════════════════════════════════════════════
-# GOOGLE MEET (via Calendar API)
-# ══════════════════════════════════════════════════════════════════════════════
-# No extra setup needed — uses your existing calendar_token.json
-# ══════════════════════════════════════════════════════════════════════════════
+# # ══════════════════════════════════════════════════════════════════════════════
+# # GOOGLE MEET (via Calendar API)
+# # ══════════════════════════════════════════════════════════════════════════════
+# # No extra setup needed — uses your existing calendar_token.json
+# # ══════════════════════════════════════════════════════════════════════════════
 
 # @mcp.tool()
 # def meet_create_link(
@@ -2870,439 +2872,762 @@ mcp = FastMCP(
 #         "all_attendees": [a.get("email", "") for a in updated.get("attendees", [])],
 #     }
 
+# # ══════════════════════════════════════════════════════════════════════════════
+# # META — FACEBOOK + INSTAGRAM + THREADS
+# # ══════════════════════════════════════════════════════════════════════════════
+# # Auth: API tokens (NOT OAuth — uses env variables)
+# # Setup:
+# #   set META_ACCESS_TOKEN=your_long_lived_user_token
+# #   set META_PAGE_ID=your_facebook_page_id
+# #   set META_PAGE_TOKEN=your_page_specific_token
+# #   set INSTAGRAM_ACCOUNT_ID=your_instagram_business_account_id
+# #
+# # Requirements:
+# #   pip install requests
+# # ══════════════════════════════════════════════════════════════════════════════
+
+# import requests as _requests
+
+# META_ACCESS_TOKEN    = os.environ.get("META_ACCESS_TOKEN", "")
+# META_PAGE_ID         = os.environ.get("META_PAGE_ID", "")
+# INSTAGRAM_ACCOUNT_ID = os.environ.get("INSTAGRAM_ACCOUNT_ID", "")
+# META_BASE            = "https://graph.facebook.com/v19.0"
+
+# # Cache for page token — fetched fresh on first use
+# _page_token_cache = None
+
+
+# def _get_page_token() -> str:
+#     """
+#     Always fetch a fresh page token using the user token + direct page access.
+#     This is more reliable than storing META_PAGE_TOKEN as an env variable.
+#     Caches the result for the session.
+#     """
+#     global _page_token_cache
+#     if _page_token_cache:
+#         return _page_token_cache
+#     if not META_ACCESS_TOKEN or not META_PAGE_ID:
+#         raise ValueError("META_ACCESS_TOKEN and META_PAGE_ID env variables must be set.")
+#     r = _requests.get(f"{META_BASE}/{META_PAGE_ID}", params={
+#         "fields":       "access_token",
+#         "access_token": META_ACCESS_TOKEN,
+#     })
+#     token = r.json().get("access_token", "")
+#     if not token:
+#         raise ValueError(f"Could not fetch page token. Response: {r.json()}")
+#     _page_token_cache = token
+#     return token
+
+
+# def _meta_get(endpoint: str, params: dict = None, token: str = None) -> dict:
+#     """Make a GET request to the Meta Graph API."""
+#     params = params or {}
+#     params["access_token"] = token or _get_page_token()
+#     r = _requests.get(f"{META_BASE}/{endpoint}", params=params)
+#     return r.json()
+
+
+# def _meta_post(endpoint: str, data: dict = None, token: str = None) -> dict:
+#     """Make a POST request to the Meta Graph API."""
+#     data = data or {}
+#     data["access_token"] = token or _get_page_token()
+#     r = _requests.post(f"{META_BASE}/{endpoint}", data=data)
+#     return r.json()
+
+
+# def _meta_delete(endpoint: str, token: str = None) -> dict:
+#     """Make a DELETE request to the Meta Graph API."""
+#     r = _requests.delete(f"{META_BASE}/{endpoint}", params={
+#         "access_token": token or _get_page_token()
+#     })
+#     return r.json()
+
+
+# def _check_meta_env():
+#     """Raise if required env variables are missing."""
+#     if not META_ACCESS_TOKEN:
+#         raise ValueError("META_ACCESS_TOKEN env variable not set.")
+#     if not META_PAGE_ID:
+#         raise ValueError("META_PAGE_ID env variable not set.")
+
+
+# # ── FACEBOOK PAGE ─────────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def fb_get_page_info() -> dict:
+#     """Get details about your Facebook Page — name, followers, category, about."""
+#     _check_meta_env()
+#     return _meta_get(META_PAGE_ID, {
+#         "fields": "id,name,about,category,fan_count,followers_count,website,phone,emails,link"
+#     })
+
+
+# @mcp.tool()
+# def fb_list_posts(max_results: int = 10) -> list:
+#     """List recent posts on your Facebook Page."""
+#     _check_meta_env()
+#     result = _meta_get(f"{META_PAGE_ID}/posts", {
+#         "fields": "id,message,story,created_time,permalink_url,full_picture,likes.summary(true),comments.summary(true)",
+#         "limit":  max_results,
+#     })
+#     return result.get("data", [])
+
+
+# @mcp.tool()
+# def fb_create_post(message: str, link: str = None) -> dict:
+#     """
+#     Create a new post on your Facebook Page.
+#     message: the text content of the post.
+#     link: optional URL to attach to the post.
+#     """
+#     _check_meta_env()
+#     data = {"message": message}
+#     if link:
+#         data["link"] = link
+#     return _meta_post(f"{META_PAGE_ID}/feed", data)
+
+
+# @mcp.tool()
+# def fb_delete_post(post_id: str) -> dict:
+#     """Delete a post from your Facebook Page by its post ID."""
+#     _check_meta_env()
+#     return _meta_delete(post_id)
+
+
+# @mcp.tool()
+# def fb_get_post(post_id: str) -> dict:
+#     """Get details of a specific Facebook post including likes and comments."""
+#     _check_meta_env()
+#     return _meta_get(post_id, {
+#         "fields": "id,message,created_time,permalink_url,full_picture,likes.summary(true),comments.summary(true),shares"
+#     })
+
+
+# @mcp.tool()
+# def fb_list_comments(post_id: str, max_results: int = 20) -> list:
+#     """List comments on a Facebook post."""
+#     _check_meta_env()
+#     result = _meta_get(f"{post_id}/comments", {
+#         "fields": "id,message,from,created_time,like_count",
+#         "limit":  max_results,
+#     })
+#     return result.get("data", [])
+
+
+# @mcp.tool()
+# def fb_reply_to_comment(comment_id: str, message: str) -> dict:
+#     """Reply to a comment on a Facebook post."""
+#     _check_meta_env()
+#     return _meta_post(f"{comment_id}/comments", {"message": message})
+
+
+# @mcp.tool()
+# def fb_like_post(post_id: str) -> dict:
+#     """Like a Facebook post."""
+#     _check_meta_env()
+#     return _meta_post(f"{post_id}/likes")
+
+
+# @mcp.tool()
+# def fb_get_page_insights(metric: str = "page_impressions,page_engaged_users,page_fans", period: str = "day") -> dict:
+#     """
+#     Get analytics/insights for your Facebook Page.
+#     metric: comma-separated metrics e.g.
+#       'page_impressions'       — total reach
+#       'page_engaged_users'     — people who engaged
+#       'page_fans'              — total page likes
+#       'page_views_total'       — page views
+#       'page_post_engagements'  — post engagements
+#     period: 'day', 'week', 'month', 'lifetime'
+#     """
+#     _check_meta_env()
+#     return _meta_get(f"{META_PAGE_ID}/insights", {
+#         "metric": metric,
+#         "period": period,
+#     })
+
+
+# @mcp.tool()
+# def fb_send_message(recipient_id: str, message: str) -> dict:
+#     """
+#     Send a Messenger message from your Page to a user.
+#     recipient_id: the Facebook user ID of the recipient.
+#     Note: user must have messaged your Page first (24-hour messaging window rule).
+#     """
+#     _check_meta_env()
+#     return _meta_post(f"{META_PAGE_ID}/messages", {
+#         "recipient": f'{{"id":"{recipient_id}"}}',
+#         "message":   f'{{"text":"{message}"}}',
+#     })
+
+
+# @mcp.tool()
+# def fb_get_conversations() -> list:
+#     """Get recent Messenger conversations on your Facebook Page."""
+#     _check_meta_env()
+#     result = _meta_get(f"{META_PAGE_ID}/conversations", {
+#         "fields": "id,participants,updated_time,message_count,unread_count"
+#     })
+#     return result.get("data", [])
+
+
+# @mcp.tool()
+# def fb_get_conversation_messages(conversation_id: str, max_results: int = 20) -> list:
+#     """Get messages in a specific Messenger conversation."""
+#     _check_meta_env()
+#     result = _meta_get(f"{conversation_id}/messages", {
+#         "fields": "id,message,from,created_time",
+#         "limit":  max_results,
+#     })
+#     return result.get("data", [])
+
+
+# # ── INSTAGRAM ─────────────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def ig_get_profile() -> dict:
+#     """Get your Instagram Business account profile details."""
+#     if not INSTAGRAM_ACCOUNT_ID:
+#         raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+#     return _meta_get(INSTAGRAM_ACCOUNT_ID, {
+#         "fields": "id,name,username,biography,followers_count,follows_count,media_count,profile_picture_url,website"
+#     })
+
+
+# @mcp.tool()
+# def ig_list_posts(max_results: int = 10) -> list:
+#     """List recent posts on your Instagram account."""
+#     if not INSTAGRAM_ACCOUNT_ID:
+#         raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+#     result = _meta_get(f"{INSTAGRAM_ACCOUNT_ID}/media", {
+#         "fields": "id,caption,media_type,media_url,permalink,thumbnail_url,timestamp,like_count,comments_count",
+#         "limit":  max_results,
+#     })
+#     return result.get("data", [])
+
+
+# @mcp.tool()
+# def ig_get_post(media_id: str) -> dict:
+#     """Get details of a specific Instagram post."""
+#     return _meta_get(media_id, {
+#         "fields": "id,caption,media_type,media_url,permalink,timestamp,like_count,comments_count"
+#     })
+
+
+# @mcp.tool()
+# def ig_create_photo_post(image_url: str, caption: str = "") -> dict:
+#     """
+#     Create a new Instagram photo post.
+#     image_url: publicly accessible URL of the image to post.
+#     caption: post caption text (can include hashtags).
+#     Note: image must be publicly accessible via HTTPS.
+#     """
+#     if not INSTAGRAM_ACCOUNT_ID:
+#         raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+
+#     # Step 1: Create media container
+#     container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
+#         "image_url": image_url,
+#         "caption":   caption,
+#     })
+#     container_id = container.get("id")
+#     if not container_id:
+#         return {"error": "Failed to create media container", "details": container}
+
+#     # Step 2: Publish the container
+#     result = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media_publish", {
+#         "creation_id": container_id,
+#     })
+#     return {"published": True, "media_id": result.get("id"), "container_id": container_id}
+
+
+# @mcp.tool()
+# def ig_create_video_post(video_url: str, caption: str = "") -> dict:
+#     """
+#     Create a new Instagram video/Reel post.
+#     video_url: publicly accessible URL of the video to post.
+#     caption: post caption text.
+#     """
+#     if not INSTAGRAM_ACCOUNT_ID:
+#         raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+
+#     container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
+#         "video_url":  video_url,
+#         "caption":    caption,
+#         "media_type": "REELS",
+#     })
+#     container_id = container.get("id")
+#     if not container_id:
+#         return {"error": "Failed to create video container", "details": container}
+
+#     result = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media_publish", {
+#         "creation_id": container_id,
+#     })
+#     return {"published": True, "media_id": result.get("id"), "container_id": container_id}
+
+
+# @mcp.tool()
+# def ig_list_comments(media_id: str, max_results: int = 20) -> list:
+#     """List comments on an Instagram post."""
+#     result = _meta_get(f"{media_id}/comments", {
+#         "fields": "id,text,username,timestamp,like_count,replies",
+#         "limit":  max_results,
+#     })
+#     return result.get("data", [])
+
+
+# @mcp.tool()
+# def ig_reply_to_comment(comment_id: str, message: str) -> dict:
+#     """Reply to a comment on an Instagram post."""
+#     if not INSTAGRAM_ACCOUNT_ID:
+#         raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+#     return _meta_post(f"{comment_id}/replies", {"message": message})
+
+
+# @mcp.tool()
+# def ig_delete_comment(comment_id: str) -> dict:
+#     """Delete a comment on your Instagram post."""
+#     return _meta_delete(comment_id)
+
+
+# @mcp.tool()
+# def ig_get_insights(media_id: str) -> dict:
+#     """
+#     Get insights/analytics for a specific Instagram post.
+#     Returns impressions, reach, likes, comments, shares, saves.
+#     """
+#     return _meta_get(f"{media_id}/insights", {
+#         "metric": "impressions,reach,likes,comments,shares,saved,total_interactions"
+#     })
+
+
+# @mcp.tool()
+# def ig_get_account_insights(period: str = "day", days: int = 7) -> dict:
+#     """
+#     Get account-level Instagram insights.
+#     period: 'day', 'week', 'month'
+#     days: how many days of data to retrieve (max 30)
+#     """
+#     if not INSTAGRAM_ACCOUNT_ID:
+#         raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+#     import time
+#     since = int(time.time()) - (days * 86400)
+#     return _meta_get(f"{INSTAGRAM_ACCOUNT_ID}/insights", {
+#         "metric": "impressions,reach,profile_views,follower_count,accounts_engaged",
+#         "period": period,
+#         "since":  since,
+#     })
+
+
+# @mcp.tool()
+# def ig_get_mentions() -> list:
+#     """Get posts and comments where your Instagram account is mentioned."""
+#     if not INSTAGRAM_ACCOUNT_ID:
+#         raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+#     result = _meta_get(f"{INSTAGRAM_ACCOUNT_ID}/tags", {
+#         "fields": "id,caption,media_type,permalink,timestamp"
+#     })
+#     return result.get("data", [])
+
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# META — FACEBOOK + INSTAGRAM + THREADS
+# THREADS API
 # ══════════════════════════════════════════════════════════════════════════════
-# Auth: API tokens (NOT OAuth — uses env variables)
 # Setup:
-#   set META_ACCESS_TOKEN=your_long_lived_user_token
-#   set META_PAGE_ID=your_facebook_page_id
-#   set META_PAGE_TOKEN=your_page_specific_token
-#   set INSTAGRAM_ACCOUNT_ID=your_instagram_business_account_id
-#
-# Requirements:
-#   pip install requests
+#   1. Create a NEW Meta App with "Access the Threads API" use case
+#   2. Add scopes: threads_basic, threads_content_publish,
+#      threads_manage_replies, threads_read_replies, threads_manage_insights,
+#      threads_manage_mentions, threads_keyword_search, threads_delete,
+#      threads_location_tagging, threads_profile_discovery,
+#      threads_share_to_instagram
+#   3. Run threads_get_token.py to generate long-lived token
+#   4. Set env variables (auto-set by threads_get_token.py):
+#        THREAD_ACCESS_TOKEN=your_long_lived_token
+#        THREAD_USER_ID=your_user_id
 # ══════════════════════════════════════════════════════════════════════════════
- 
-import requests as _requests
- 
-META_ACCESS_TOKEN    = os.environ.get("META_ACCESS_TOKEN", "")
-META_PAGE_ID         = os.environ.get("META_PAGE_ID", "")
-INSTAGRAM_ACCOUNT_ID = os.environ.get("INSTAGRAM_ACCOUNT_ID", "")
-META_BASE            = "https://graph.facebook.com/v19.0"
- 
-# Cache for page token — fetched fresh on first use
-_page_token_cache = None
- 
- 
-def _get_page_token() -> str:
-    """
-    Always fetch a fresh page token using the user token + direct page access.
-    This is more reliable than storing META_PAGE_TOKEN as an env variable.
-    Caches the result for the session.
-    """
-    global _page_token_cache
-    if _page_token_cache:
-        return _page_token_cache
-    if not META_ACCESS_TOKEN or not META_PAGE_ID:
-        raise ValueError("META_ACCESS_TOKEN and META_PAGE_ID env variables must be set.")
-    r = _requests.get(f"{META_BASE}/{META_PAGE_ID}", params={
-        "fields":       "access_token",
-        "access_token": META_ACCESS_TOKEN,
-    })
-    token = r.json().get("access_token", "")
-    if not token:
-        raise ValueError(f"Could not fetch page token. Response: {r.json()}")
-    _page_token_cache = token
-    return token
- 
- 
-def _meta_get(endpoint: str, params: dict = None, token: str = None) -> dict:
-    """Make a GET request to the Meta Graph API."""
-    params = params or {}
-    params["access_token"] = token or _get_page_token()
-    r = _requests.get(f"{META_BASE}/{endpoint}", params=params)
-    return r.json()
- 
- 
-def _meta_post(endpoint: str, data: dict = None, token: str = None) -> dict:
-    """Make a POST request to the Meta Graph API."""
-    data = data or {}
-    data["access_token"] = token or _get_page_token()
-    r = _requests.post(f"{META_BASE}/{endpoint}", data=data)
-    return r.json()
- 
- 
-def _meta_delete(endpoint: str, token: str = None) -> dict:
-    """Make a DELETE request to the Meta Graph API."""
-    r = _requests.delete(f"{META_BASE}/{endpoint}", params={
-        "access_token": token or _get_page_token()
-    })
-    return r.json()
- 
- 
-def _check_meta_env():
-    """Raise if required env variables are missing."""
-    if not META_ACCESS_TOKEN:
-        raise ValueError("META_ACCESS_TOKEN env variable not set.")
-    if not META_PAGE_ID:
-        raise ValueError("META_PAGE_ID env variable not set.")
- 
- 
-# ── FACEBOOK PAGE ─────────────────────────────────────────────────────────────
- 
-@mcp.tool()
-def fb_get_page_info() -> dict:
-    """Get details about your Facebook Page — name, followers, category, about."""
-    _check_meta_env()
-    return _meta_get(META_PAGE_ID, {
-        "fields": "id,name,about,category,fan_count,followers_count,website,phone,emails,link"
-    })
- 
- 
-@mcp.tool()
-def fb_list_posts(max_results: int = 10) -> list:
-    """List recent posts on your Facebook Page."""
-    _check_meta_env()
-    result = _meta_get(f"{META_PAGE_ID}/posts", {
-        "fields": "id,message,story,created_time,permalink_url,full_picture,likes.summary(true),comments.summary(true)",
-        "limit":  max_results,
-    })
-    return result.get("data", [])
- 
- 
-@mcp.tool()
-def fb_create_post(message: str, link: str = None) -> dict:
-    """
-    Create a new post on your Facebook Page.
-    message: the text content of the post.
-    link: optional URL to attach to the post.
-    """
-    _check_meta_env()
-    data = {"message": message}
-    if link:
-        data["link"] = link
-    return _meta_post(f"{META_PAGE_ID}/feed", data)
- 
- 
-@mcp.tool()
-def fb_delete_post(post_id: str) -> dict:
-    """Delete a post from your Facebook Page by its post ID."""
-    _check_meta_env()
-    return _meta_delete(post_id)
- 
- 
-@mcp.tool()
-def fb_get_post(post_id: str) -> dict:
-    """Get details of a specific Facebook post including likes and comments."""
-    _check_meta_env()
-    return _meta_get(post_id, {
-        "fields": "id,message,created_time,permalink_url,full_picture,likes.summary(true),comments.summary(true),shares"
-    })
- 
- 
-@mcp.tool()
-def fb_list_comments(post_id: str, max_results: int = 20) -> list:
-    """List comments on a Facebook post."""
-    _check_meta_env()
-    result = _meta_get(f"{post_id}/comments", {
-        "fields": "id,message,from,created_time,like_count",
-        "limit":  max_results,
-    })
-    return result.get("data", [])
- 
- 
-@mcp.tool()
-def fb_reply_to_comment(comment_id: str, message: str) -> dict:
-    """Reply to a comment on a Facebook post."""
-    _check_meta_env()
-    return _meta_post(f"{comment_id}/comments", {"message": message})
- 
- 
-@mcp.tool()
-def fb_like_post(post_id: str) -> dict:
-    """Like a Facebook post."""
-    _check_meta_env()
-    return _meta_post(f"{post_id}/likes")
- 
- 
-@mcp.tool()
-def fb_get_page_insights(metric: str = "page_impressions,page_engaged_users,page_fans", period: str = "day") -> dict:
-    """
-    Get analytics/insights for your Facebook Page.
-    metric: comma-separated metrics e.g.
-      'page_impressions'       — total reach
-      'page_engaged_users'     — people who engaged
-      'page_fans'              — total page likes
-      'page_views_total'       — page views
-      'page_post_engagements'  — post engagements
-    period: 'day', 'week', 'month', 'lifetime'
-    """
-    _check_meta_env()
-    return _meta_get(f"{META_PAGE_ID}/insights", {
-        "metric": metric,
-        "period": period,
-    })
- 
- 
-@mcp.tool()
-def fb_send_message(recipient_id: str, message: str) -> dict:
-    """
-    Send a Messenger message from your Page to a user.
-    recipient_id: the Facebook user ID of the recipient.
-    Note: user must have messaged your Page first (24-hour messaging window rule).
-    """
-    _check_meta_env()
-    return _meta_post(f"{META_PAGE_ID}/messages", {
-        "recipient": f'{{"id":"{recipient_id}"}}',
-        "message":   f'{{"text":"{message}"}}',
-    })
- 
- 
-@mcp.tool()
-def fb_get_conversations() -> list:
-    """Get recent Messenger conversations on your Facebook Page."""
-    _check_meta_env()
-    result = _meta_get(f"{META_PAGE_ID}/conversations", {
-        "fields": "id,participants,updated_time,message_count,unread_count"
-    })
-    return result.get("data", [])
- 
- 
-@mcp.tool()
-def fb_get_conversation_messages(conversation_id: str, max_results: int = 20) -> list:
-    """Get messages in a specific Messenger conversation."""
-    _check_meta_env()
-    result = _meta_get(f"{conversation_id}/messages", {
-        "fields": "id,message,from,created_time",
-        "limit":  max_results,
-    })
-    return result.get("data", [])
- 
- 
-# ── INSTAGRAM ─────────────────────────────────────────────────────────────────
- 
-@mcp.tool()
-def ig_get_profile() -> dict:
-    """Get your Instagram Business account profile details."""
-    if not INSTAGRAM_ACCOUNT_ID:
-        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
-    return _meta_get(INSTAGRAM_ACCOUNT_ID, {
-        "fields": "id,name,username,biography,followers_count,follows_count,media_count,profile_picture_url,website"
-    })
- 
- 
-@mcp.tool()
-def ig_list_posts(max_results: int = 10) -> list:
-    """List recent posts on your Instagram account."""
-    if not INSTAGRAM_ACCOUNT_ID:
-        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
-    result = _meta_get(f"{INSTAGRAM_ACCOUNT_ID}/media", {
-        "fields": "id,caption,media_type,media_url,permalink,thumbnail_url,timestamp,like_count,comments_count",
-        "limit":  max_results,
-    })
-    return result.get("data", [])
- 
- 
-@mcp.tool()
-def ig_get_post(media_id: str) -> dict:
-    """Get details of a specific Instagram post."""
-    return _meta_get(media_id, {
-        "fields": "id,caption,media_type,media_url,permalink,timestamp,like_count,comments_count"
-    })
- 
- 
-@mcp.tool()
-def ig_create_photo_post(image_url: str, caption: str = "") -> dict:
-    """
-    Create a new Instagram photo post.
-    image_url: publicly accessible URL of the image to post.
-    caption: post caption text (can include hashtags).
-    Note: image must be publicly accessible via HTTPS.
-    """
-    if not INSTAGRAM_ACCOUNT_ID:
-        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
- 
-    # Step 1: Create media container
-    container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
-        "image_url": image_url,
-        "caption":   caption,
-    })
-    container_id = container.get("id")
-    if not container_id:
-        return {"error": "Failed to create media container", "details": container}
- 
-    # Step 2: Publish the container
-    result = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media_publish", {
-        "creation_id": container_id,
-    })
-    return {"published": True, "media_id": result.get("id"), "container_id": container_id}
- 
- 
-@mcp.tool()
-def ig_create_video_post(video_url: str, caption: str = "") -> dict:
-    """
-    Create a new Instagram video/Reel post.
-    video_url: publicly accessible URL of the video to post.
-    caption: post caption text.
-    """
-    if not INSTAGRAM_ACCOUNT_ID:
-        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
- 
-    container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
-        "video_url":  video_url,
-        "caption":    caption,
-        "media_type": "REELS",
-    })
-    container_id = container.get("id")
-    if not container_id:
-        return {"error": "Failed to create video container", "details": container}
- 
-    result = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media_publish", {
-        "creation_id": container_id,
-    })
-    return {"published": True, "media_id": result.get("id"), "container_id": container_id}
- 
- 
-@mcp.tool()
-def ig_list_comments(media_id: str, max_results: int = 20) -> list:
-    """List comments on an Instagram post."""
-    result = _meta_get(f"{media_id}/comments", {
-        "fields": "id,text,username,timestamp,like_count,replies",
-        "limit":  max_results,
-    })
-    return result.get("data", [])
- 
- 
-@mcp.tool()
-def ig_reply_to_comment(comment_id: str, message: str) -> dict:
-    """Reply to a comment on an Instagram post."""
-    if not INSTAGRAM_ACCOUNT_ID:
-        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
-    return _meta_post(f"{comment_id}/replies", {"message": message})
- 
- 
-@mcp.tool()
-def ig_delete_comment(comment_id: str) -> dict:
-    """Delete a comment on your Instagram post."""
-    return _meta_delete(comment_id)
- 
- 
-@mcp.tool()
-def ig_get_insights(media_id: str) -> dict:
-    """
-    Get insights/analytics for a specific Instagram post.
-    Returns impressions, reach, likes, comments, shares, saves.
-    """
-    return _meta_get(f"{media_id}/insights", {
-        "metric": "impressions,reach,likes,comments,shares,saved,total_interactions"
-    })
- 
- 
-@mcp.tool()
-def ig_get_account_insights(period: str = "day", days: int = 7) -> dict:
-    """
-    Get account-level Instagram insights.
-    period: 'day', 'week', 'month'
-    days: how many days of data to retrieve (max 30)
-    """
-    if not INSTAGRAM_ACCOUNT_ID:
-        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
-    import time
-    since = int(time.time()) - (days * 86400)
-    return _meta_get(f"{INSTAGRAM_ACCOUNT_ID}/insights", {
-        "metric": "impressions,reach,profile_views,follower_count,accounts_engaged",
-        "period": period,
-        "since":  since,
-    })
- 
- 
-@mcp.tool()
-def ig_get_mentions() -> list:
-    """Get posts and comments where your Instagram account is mentioned."""
-    if not INSTAGRAM_ACCOUNT_ID:
-        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
-    result = _meta_get(f"{INSTAGRAM_ACCOUNT_ID}/tags", {
-        "fields": "id,caption,media_type,permalink,timestamp"
-    })
-    return result.get("data", [])
- 
- 
-# ── THREADS ───────────────────────────────────────────────────────────────────
- 
+
+import urllib.request
+import urllib.parse
+import json as _json
+
+THREADS_BASE = "https://graph.threads.net/v1.0"
+
+
+def _threads_token() -> str:
+    t = os.environ.get("THREAD_ACCESS_TOKEN", "")
+    if not t:
+        raise ValueError("THREAD_ACCESS_TOKEN not set. Run threads_get_token.py first.")
+    return t
+
+
+def _threads_uid() -> str:
+    uid = os.environ.get("THREAD_USER_ID", "")
+    if not uid:
+        raise ValueError("THREAD_USER_ID not set. Run threads_get_token.py first.")
+    return uid
+
+
+def _threads_get(endpoint: str, params: dict = None) -> dict:
+    p = {"access_token": _threads_token()}
+    if params:
+        p.update(params)
+    url = f"{THREADS_BASE}/{endpoint}?{urllib.parse.urlencode(p)}"
+    with urllib.request.urlopen(url) as resp:
+        return _json.loads(resp.read())
+
+
+def _threads_post(endpoint: str, data: dict = None) -> dict:
+    payload = {"access_token": _threads_token()}
+    if data:
+        payload.update(data)
+    encoded = urllib.parse.urlencode(payload).encode()
+    req = urllib.request.Request(f"{THREADS_BASE}/{endpoint}", data=encoded, method="POST")
+    with urllib.request.urlopen(req) as resp:
+        return _json.loads(resp.read())
+
+
+def _threads_delete(endpoint: str) -> dict:
+    params = urllib.parse.urlencode({"access_token": _threads_token()})
+    req = urllib.request.Request(f"{THREADS_BASE}/{endpoint}?{params}", method="DELETE")
+    with urllib.request.urlopen(req) as resp:
+        return _json.loads(resp.read())
+
+
+def _fmt_thread(p: dict) -> dict:
+    return {
+        "post_id":    p.get("id", ""),
+        "text":       p.get("text", ""),
+        "media_type": p.get("media_type", ""),
+        "timestamp":  p.get("timestamp", ""),
+        "permalink":  p.get("permalink", ""),
+        "username":   p.get("username", ""),
+        "like_count": p.get("like_count", 0),
+        "reply_count": p.get("reply_count", 0),
+        "repost_count": p.get("repost_count", 0),
+    }
+
+
+# ── PROFILE ───────────────────────────────────────────────────────────────────
+
 @mcp.tool()
 def threads_get_profile() -> dict:
-    """Get your Threads profile details."""
-    return _meta_get("me", {
-        "fields": "id,name,username,threads_profile_picture_url,threads_biography",
-    }, token=META_ACCESS_TOKEN)
- 
- 
+    """Get your Threads profile: username, name, bio, and profile picture."""
+    uid    = _threads_uid()
+    result = _threads_get(uid, {
+        "fields": "id,username,name,threads_profile_picture_url,threads_biography"
+    })
+    return {
+        "user_id":  result.get("id", ""),
+        "username": result.get("username", ""),
+        "name":     result.get("name", ""),
+        "bio":      result.get("threads_biography", ""),
+        "picture":  result.get("threads_profile_picture_url", ""),
+    }
+
+
+# ── PUBLISH ───────────────────────────────────────────────────────────────────
+
 @mcp.tool()
-def threads_list_posts(max_results: int = 10) -> list:
-    """List your recent Threads posts."""
-    result = _meta_get("me/threads", {
-        "fields": "id,text,timestamp,permalink,likes{summary},replies{summary}",
-        "limit":  max_results,
-    }, token=META_ACCESS_TOKEN)
-    return result.get("data", [])
- 
- 
-@mcp.tool()
-def threads_create_post(text: str, image_url: str = None, reply_to_id: str = None) -> dict:
+def threads_post_text(text: str) -> dict:
     """
-    Create a new Threads post.
-    text: the post text content.
-    image_url: optional public image URL to attach.
-    reply_to_id: optional thread post ID to reply to.
+    Post a text-only thread to your Threads account.
+    text: the content of your post (max 500 characters).
     """
-    user_id = _meta_get("me", {"fields": "id"}, token=META_ACCESS_TOKEN).get("id")
-    if not user_id:
-        return {"error": "Could not get user ID for Threads"}
- 
-    # Step 1: Create container
-    data = {"text": text, "media_type": "TEXT"}
-    if image_url:
-        data["image_url"]  = image_url
-        data["media_type"] = "IMAGE"
-    if reply_to_id:
-        data["reply_to_id"] = reply_to_id
- 
-    container = _meta_post(f"{user_id}/threads", data, token=META_ACCESS_TOKEN)
+    uid = _threads_uid()
+
+    # Step 1: Create media container
+    container = _threads_post(f"{uid}/threads", {
+        "media_type": "TEXT",
+        "text":       text,
+    })
     container_id = container.get("id")
     if not container_id:
-        return {"error": "Failed to create Threads container", "details": container}
- 
-    # Step 2: Publish
-    result = _meta_post(f"{user_id}/threads_publish", {
-        "creation_id": container_id
-    }, token=META_ACCESS_TOKEN)
-    return {"published": True, "thread_id": result.get("id"), "text": text}
- 
- 
+        return {"error": "Failed to create thread container", "detail": container}
+
+    # Step 2: Publish container
+    result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
+    return {
+        "published": True,
+        "post_id":   result.get("id", ""),
+        "text":      text,
+    }
+
+
 @mcp.tool()
-def threads_delete_post(thread_id: str) -> dict:
-    """Delete a Threads post."""
-    return _meta_delete(thread_id, token=META_ACCESS_TOKEN)
- 
- 
+def threads_post_image(image_url: str, text: str = "") -> dict:
+    """
+    Post an image thread.
+    image_url: publicly accessible direct URL to image (jpg/png/gif/webp).
+    text: optional caption (max 500 characters).
+    """
+    uid = _threads_uid()
+
+    container = _threads_post(f"{uid}/threads", {
+        "media_type": "IMAGE",
+        "image_url":  image_url,
+        "text":       text,
+    })
+    container_id = container.get("id")
+    if not container_id:
+        return {"error": "Failed to create image container", "detail": container}
+
+    result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
+    return {
+        "published": True,
+        "post_id":   result.get("id", ""),
+        "text":      text,
+        "image_url": image_url,
+    }
+
+
 @mcp.tool()
-def threads_get_replies(thread_id: str) -> list:
-    """Get replies to a specific Threads post."""
-    result = _meta_get(f"{thread_id}/replies", {
-        "fields": "id,text,username,timestamp"
-    }, token=META_ACCESS_TOKEN)
-    return result.get("data", [])
- 
- 
+def threads_post_video(video_url: str, text: str = "") -> dict:
+    """
+    Post a video thread.
+    video_url: publicly accessible direct URL to video (mp4).
+    text: optional caption (max 500 characters).
+    """
+    uid = _threads_uid()
+
+    container = _threads_post(f"{uid}/threads", {
+        "media_type": "VIDEO",
+        "video_url":  video_url,
+        "text":       text,
+    })
+    container_id = container.get("id")
+    if not container_id:
+        return {"error": "Failed to create video container", "detail": container}
+
+    result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
+    return {
+        "published": True,
+        "post_id":   result.get("id", ""),
+        "text":      text,
+        "video_url": video_url,
+    }
+
+
 @mcp.tool()
-def threads_get_insights(thread_id: str) -> dict:
-    """Get insights for a Threads post — views, likes, replies, reposts, quotes."""
-    return _meta_get(f"{thread_id}/insights", {
-        "metric": "views,likes,replies,reposts,quotes"
-    }, token=META_ACCESS_TOKEN)
+def threads_post_carousel(items: list, text: str = "") -> dict:
+    """
+    Post a carousel (multiple images/videos) thread.
+    items: list of dicts, each with 'type' ('IMAGE' or 'VIDEO') and 'url'.
+      e.g. [{'type': 'IMAGE', 'url': 'https://...'}, {'type': 'IMAGE', 'url': 'https://...'}]
+    text: optional caption for the carousel.
+    Max 20 items per carousel.
+    """
+    uid = _threads_uid()
+
+    # Step 1: Create individual item containers
+    child_ids = []
+    for item in items[:20]:
+        media_type = item.get("type", "IMAGE").upper()
+        url_key    = "video_url" if media_type == "VIDEO" else "image_url"
+        child = _threads_post(f"{uid}/threads", {
+            "media_type":    media_type,
+            "is_carousel_item": True,
+            url_key:         item["url"],
+        })
+        if "id" not in child:
+            return {"error": f"Failed to create carousel item", "detail": child}
+        child_ids.append(child["id"])
+
+    # Step 2: Create carousel container
+    container = _threads_post(f"{uid}/threads", {
+        "media_type":   "CAROUSEL",
+        "children":     ",".join(child_ids),
+        "text":         text,
+    })
+    container_id = container.get("id")
+    if not container_id:
+        return {"error": "Failed to create carousel container", "detail": container}
+
+    # Step 3: Publish
+    result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
+    return {
+        "published":   True,
+        "post_id":     result.get("id", ""),
+        "text":        text,
+        "item_count":  len(child_ids),
+    }
+
+
+# ── READ POSTS ────────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def threads_list_my_posts(max_results: int = 10) -> list:
+    """List your recent Threads posts with text, timestamp, likes and replies."""
+    uid    = _threads_uid()
+    result = _threads_get(f"{uid}/threads", {
+        "fields":   "id,text,media_type,timestamp,permalink,like_count,reply_count,repost_count",
+        "limit":    max_results,
+    })
+    return [_fmt_thread(p) for p in result.get("data", [])]
+
+
+@mcp.tool()
+def threads_get_post(post_id: str) -> dict:
+    """Get full details of a specific post by its ID."""
+    result = _threads_get(post_id, {
+        "fields": "id,text,media_type,timestamp,permalink,like_count,reply_count,repost_count,username"
+    })
+    return _fmt_thread(result)
+
+
+@mcp.tool()
+def threads_get_replies(post_id: str, max_results: int = 20) -> list:
+    """Get all replies to a specific post."""
+    result = _threads_get(f"{post_id}/replies", {
+        "fields": "id,text,timestamp,username,permalink,like_count",
+        "limit":  max_results,
+    })
+    return [_fmt_thread(r) for r in result.get("data", [])]
+
+
+@mcp.tool()
+def threads_get_conversation(post_id: str) -> list:
+    """
+    Get the full conversation thread (post + all nested replies).
+    Returns the entire reply tree for a post.
+    """
+    result = _threads_get(f"{post_id}/conversation", {
+        "fields": "id,text,timestamp,username,permalink,like_count,reply_count",
+    })
+    return [_fmt_thread(r) for r in result.get("data", [])]
+
+
+# ── REPLY & INTERACT ──────────────────────────────────────────────────────────
+
+@mcp.tool()
+def threads_reply(post_id: str, text: str) -> dict:
+    """
+    Reply to a thread post.
+    post_id: the ID of the post to reply to.
+    text: your reply text (max 500 characters).
+    """
+    uid = _threads_uid()
+
+    container = _threads_post(f"{uid}/threads", {
+        "media_type":      "TEXT",
+        "text":            text,
+        "reply_to_id":     post_id,
+    })
+    container_id = container.get("id")
+    if not container_id:
+        return {"error": "Failed to create reply container", "detail": container}
+
+    result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
+    return {
+        "published":    True,
+        "reply_id":     result.get("id", ""),
+        "replied_to":   post_id,
+        "text":         text,
+    }
+
+
+@mcp.tool()
+def threads_delete_post(post_id: str) -> dict:
+    """Permanently delete one of your Threads posts."""
+    result = _threads_delete(post_id)
+    return {
+        "deleted": result.get("success", False),
+        "post_id": post_id,
+    }
+
+
+@mcp.tool()
+def threads_manage_reply(reply_id: str, action: str) -> dict:
+    """
+    Manage a reply on your post.
+    action: 'hide' to hide the reply, 'unhide' to show it again.
+    """
+    result = _threads_post(f"{reply_id}/manage_reply", {
+        "hide": "true" if action == "hide" else "false",
+    })
+    return {
+        "reply_id": reply_id,
+        "action":   action,
+        "success":  result.get("success", False),
+    }
+
+
+# ── INSIGHTS ──────────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def threads_get_post_insights(post_id: str) -> dict:
+    """
+    Get engagement metrics for a specific post:
+    views, likes, replies, reposts, quotes.
+    """
+    result = _threads_get(f"{post_id}/insights", {
+        "metric": "views,likes,replies,reposts,quotes",
+    })
+    insights = {}
+    for item in result.get("data", []):
+        insights[item["name"]] = item.get("values", [{}])[0].get("value", 0)
+    return {"post_id": post_id, "insights": insights}
+
+
+@mcp.tool()
+def threads_get_account_insights(
+    period: str = "day",
+    since: str = None,
+    until: str = None,
+) -> dict:
+    """
+    Get account-level analytics.
+    period: 'day', 'week', 'days_28', 'month', 'lifetime'
+    since / until: optional date range 'YYYY-MM-DD'
+    Metrics: views, likes, replies, reposts, quotes, followers_count.
+    """
+    uid    = _threads_uid()
+    params = {
+        "metric": "views,likes,replies,reposts,quotes,followers_count",
+        "period": period,
+    }
+    if since:
+        import time, datetime as _dtlib
+        params["since"] = int(time.mktime(_dtlib.datetime.strptime(since, "%Y-%m-%d").timetuple()))
+    if until:
+        import time, datetime as _dtlib
+        params["until"] = int(time.mktime(_dtlib.datetime.strptime(until, "%Y-%m-%d").timetuple()))
+
+    result   = _threads_get(f"{uid}/threads_insights", params)
+    insights = {}
+    for item in result.get("data", []):
+        insights[item["name"]] = item.get("values", [{}])[0].get("value", 0)
+    return {"period": period, "insights": insights}
+
+
+# ── SEARCH & MENTIONS ─────────────────────────────────────────────────────────
+
+@mcp.tool()
+def threads_search(keyword: str, max_results: int = 20) -> list:
+    """
+    Search public Threads posts by keyword.
+    Returns matching posts with text, username, and timestamp.
+    """
+    result = _threads_get("threads", {
+        "q":      keyword,
+        "fields": "id,text,timestamp,username,permalink,like_count,reply_count",
+        "limit":  max_results,
+    })
+    return [_fmt_thread(p) for p in result.get("data", [])]
+
+
+@mcp.tool()
+def threads_get_mentions(max_results: int = 20) -> list:
+    """Get recent posts where you have been mentioned (@yourusername)."""
+    uid    = _threads_uid()
+    result = _threads_get(f"{uid}/threads", {
+        "fields":   "id,text,timestamp,username,permalink,like_count",
+        "limit":    max_results,
+        "mentioned_user_id": uid,
+    })
+    return [_fmt_thread(p) for p in result.get("data", [])]
+
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # ENTRY POINT
