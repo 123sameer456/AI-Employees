@@ -1,6 +1,8 @@
 
 Not Working but present:
 1- Google Calendar
+2- Linkedin Page
+3- Meta Marketing
 
 Working and present
 1- Google Docs
@@ -10,3 +12,7 @@ Working and present
 5- Google Gmail
 6- Google Forms
 7- Google Meet
+8- Meta Thread
+9- Meta Facebook
+10- Meta Instagram
+11- Linkedin Profile

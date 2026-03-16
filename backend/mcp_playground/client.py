@@ -122,6 +122,7 @@ async def main():
         print("  ✓ Google Calendar (calendar_* tools)")
         print("  ✓ Google Forms    (forms_* tools)")
         print("  ✓ Google Meet     (meet_* tools)")
+        print("  ✓ LinkedIn        (linkedin_* tools)")
         print("  ✓ Threads         (threads_* tools)")
         print("  ✓ Facebook        (fb_* tools)")
         print("  ✓ Instagram       (ig_* tools)")

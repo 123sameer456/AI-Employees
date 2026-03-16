@@ -44,7 +44,7 @@ from fastmcp import FastMCP
 
 mcp = FastMCP(
     name="google-workspace",
-    instructions="Control Google Sheets, Docs, Drive, YouTube, Gmail, Calendar, Forms, and Google Meet."
+    instructions="Control Google Sheets, Docs, Drive, YouTube, Gmail, Calendar, Forms, Meet, and LinkedIn."
 )
 
 # SCOPES = [
@@ -3247,388 +3247,678 @@ mcp = FastMCP(
 #        THREAD_USER_ID=your_user_id
 # ══════════════════════════════════════════════════════════════════════════════
 
-import urllib.request
-import urllib.parse
-import json as _json
+# import urllib.request
+# import urllib.parse
+# import json as _json
 
-THREADS_BASE = "https://graph.threads.net/v1.0"
-
-
-def _threads_token() -> str:
-    t = os.environ.get("THREAD_ACCESS_TOKEN", "")
-    if not t:
-        raise ValueError("THREAD_ACCESS_TOKEN not set. Run threads_get_token.py first.")
-    return t
+# THREADS_BASE = "https://graph.threads.net/v1.0"
 
 
-def _threads_uid() -> str:
-    uid = os.environ.get("THREAD_USER_ID", "")
-    if not uid:
-        raise ValueError("THREAD_USER_ID not set. Run threads_get_token.py first.")
-    return uid
+# def _threads_token() -> str:
+#     t = os.environ.get("THREAD_ACCESS_TOKEN", "")
+#     if not t:
+#         raise ValueError("THREAD_ACCESS_TOKEN not set. Run threads_get_token.py first.")
+#     return t
 
 
-def _threads_get(endpoint: str, params: dict = None) -> dict:
-    p = {"access_token": _threads_token()}
-    if params:
-        p.update(params)
-    url = f"{THREADS_BASE}/{endpoint}?{urllib.parse.urlencode(p)}"
-    with urllib.request.urlopen(url) as resp:
-        return _json.loads(resp.read())
+# def _threads_uid() -> str:
+#     uid = os.environ.get("THREAD_USER_ID", "")
+#     if not uid:
+#         raise ValueError("THREAD_USER_ID not set. Run threads_get_token.py first.")
+#     return uid
 
 
-def _threads_post(endpoint: str, data: dict = None) -> dict:
-    payload = {"access_token": _threads_token()}
-    if data:
-        payload.update(data)
-    encoded = urllib.parse.urlencode(payload).encode()
-    req = urllib.request.Request(f"{THREADS_BASE}/{endpoint}", data=encoded, method="POST")
-    with urllib.request.urlopen(req) as resp:
-        return _json.loads(resp.read())
+# def _threads_get(endpoint: str, params: dict = None) -> dict:
+#     p = {"access_token": _threads_token()}
+#     if params:
+#         p.update(params)
+#     url = f"{THREADS_BASE}/{endpoint}?{urllib.parse.urlencode(p)}"
+#     with urllib.request.urlopen(url) as resp:
+#         return _json.loads(resp.read())
 
 
-def _threads_delete(endpoint: str) -> dict:
-    params = urllib.parse.urlencode({"access_token": _threads_token()})
-    req = urllib.request.Request(f"{THREADS_BASE}/{endpoint}?{params}", method="DELETE")
-    with urllib.request.urlopen(req) as resp:
-        return _json.loads(resp.read())
+# def _threads_post(endpoint: str, data: dict = None) -> dict:
+#     payload = {"access_token": _threads_token()}
+#     if data:
+#         payload.update(data)
+#     encoded = urllib.parse.urlencode(payload).encode()
+#     req = urllib.request.Request(f"{THREADS_BASE}/{endpoint}", data=encoded, method="POST")
+#     with urllib.request.urlopen(req) as resp:
+#         return _json.loads(resp.read())
 
 
-def _fmt_thread(p: dict) -> dict:
+# def _threads_delete(endpoint: str) -> dict:
+#     params = urllib.parse.urlencode({"access_token": _threads_token()})
+#     req = urllib.request.Request(f"{THREADS_BASE}/{endpoint}?{params}", method="DELETE")
+#     with urllib.request.urlopen(req) as resp:
+#         return _json.loads(resp.read())
+
+
+# def _fmt_thread(p: dict) -> dict:
+#     return {
+#         "post_id":    p.get("id", ""),
+#         "text":       p.get("text", ""),
+#         "media_type": p.get("media_type", ""),
+#         "timestamp":  p.get("timestamp", ""),
+#         "permalink":  p.get("permalink", ""),
+#         "username":   p.get("username", ""),
+#         "like_count": p.get("like_count", 0),
+#         "reply_count": p.get("reply_count", 0),
+#         "repost_count": p.get("repost_count", 0),
+#     }
+
+
+# # ── PROFILE ───────────────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def threads_get_profile() -> dict:
+#     """Get your Threads profile: username, name, bio, and profile picture."""
+#     uid    = _threads_uid()
+#     result = _threads_get(uid, {
+#         "fields": "id,username,name,threads_profile_picture_url,threads_biography"
+#     })
+#     return {
+#         "user_id":  result.get("id", ""),
+#         "username": result.get("username", ""),
+#         "name":     result.get("name", ""),
+#         "bio":      result.get("threads_biography", ""),
+#         "picture":  result.get("threads_profile_picture_url", ""),
+#     }
+
+
+# # ── PUBLISH ───────────────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def threads_post_text(text: str) -> dict:
+#     """
+#     Post a text-only thread to your Threads account.
+#     text: the content of your post (max 500 characters).
+#     """
+#     uid = _threads_uid()
+
+#     # Step 1: Create media container
+#     container = _threads_post(f"{uid}/threads", {
+#         "media_type": "TEXT",
+#         "text":       text,
+#     })
+#     container_id = container.get("id")
+#     if not container_id:
+#         return {"error": "Failed to create thread container", "detail": container}
+
+#     # Step 2: Publish container
+#     result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
+#     return {
+#         "published": True,
+#         "post_id":   result.get("id", ""),
+#         "text":      text,
+#     }
+
+
+# @mcp.tool()
+# def threads_post_image(image_url: str, text: str = "") -> dict:
+#     """
+#     Post an image thread.
+#     image_url: publicly accessible direct URL to image (jpg/png/gif/webp).
+#     text: optional caption (max 500 characters).
+#     """
+#     uid = _threads_uid()
+
+#     container = _threads_post(f"{uid}/threads", {
+#         "media_type": "IMAGE",
+#         "image_url":  image_url,
+#         "text":       text,
+#     })
+#     container_id = container.get("id")
+#     if not container_id:
+#         return {"error": "Failed to create image container", "detail": container}
+
+#     result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
+#     return {
+#         "published": True,
+#         "post_id":   result.get("id", ""),
+#         "text":      text,
+#         "image_url": image_url,
+#     }
+
+
+# @mcp.tool()
+# def threads_post_video(video_url: str, text: str = "") -> dict:
+#     """
+#     Post a video thread.
+#     video_url: publicly accessible direct URL to video (mp4).
+#     text: optional caption (max 500 characters).
+#     """
+#     uid = _threads_uid()
+
+#     container = _threads_post(f"{uid}/threads", {
+#         "media_type": "VIDEO",
+#         "video_url":  video_url,
+#         "text":       text,
+#     })
+#     container_id = container.get("id")
+#     if not container_id:
+#         return {"error": "Failed to create video container", "detail": container}
+
+#     result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
+#     return {
+#         "published": True,
+#         "post_id":   result.get("id", ""),
+#         "text":      text,
+#         "video_url": video_url,
+#     }
+
+
+# @mcp.tool()
+# def threads_post_carousel(items: list, text: str = "") -> dict:
+#     """
+#     Post a carousel (multiple images/videos) thread.
+#     items: list of dicts, each with 'type' ('IMAGE' or 'VIDEO') and 'url'.
+#       e.g. [{'type': 'IMAGE', 'url': 'https://...'}, {'type': 'IMAGE', 'url': 'https://...'}]
+#     text: optional caption for the carousel.
+#     Max 20 items per carousel.
+#     """
+#     uid = _threads_uid()
+
+#     # Step 1: Create individual item containers
+#     child_ids = []
+#     for item in items[:20]:
+#         media_type = item.get("type", "IMAGE").upper()
+#         url_key    = "video_url" if media_type == "VIDEO" else "image_url"
+#         child = _threads_post(f"{uid}/threads", {
+#             "media_type":    media_type,
+#             "is_carousel_item": True,
+#             url_key:         item["url"],
+#         })
+#         if "id" not in child:
+#             return {"error": f"Failed to create carousel item", "detail": child}
+#         child_ids.append(child["id"])
+
+#     # Step 2: Create carousel container
+#     container = _threads_post(f"{uid}/threads", {
+#         "media_type":   "CAROUSEL",
+#         "children":     ",".join(child_ids),
+#         "text":         text,
+#     })
+#     container_id = container.get("id")
+#     if not container_id:
+#         return {"error": "Failed to create carousel container", "detail": container}
+
+#     # Step 3: Publish
+#     result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
+#     return {
+#         "published":   True,
+#         "post_id":     result.get("id", ""),
+#         "text":        text,
+#         "item_count":  len(child_ids),
+#     }
+
+
+# # ── READ POSTS ────────────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def threads_list_my_posts(max_results: int = 10) -> list:
+#     """List your recent Threads posts with text, timestamp, likes and replies."""
+#     uid    = _threads_uid()
+#     result = _threads_get(f"{uid}/threads", {
+#         "fields":   "id,text,media_type,timestamp,permalink,like_count,reply_count,repost_count",
+#         "limit":    max_results,
+#     })
+#     return [_fmt_thread(p) for p in result.get("data", [])]
+
+
+# @mcp.tool()
+# def threads_get_post(post_id: str) -> dict:
+#     """Get full details of a specific post by its ID."""
+#     result = _threads_get(post_id, {
+#         "fields": "id,text,media_type,timestamp,permalink,like_count,reply_count,repost_count,username"
+#     })
+#     return _fmt_thread(result)
+
+
+# @mcp.tool()
+# def threads_get_replies(post_id: str, max_results: int = 20) -> list:
+#     """Get all replies to a specific post."""
+#     result = _threads_get(f"{post_id}/replies", {
+#         "fields": "id,text,timestamp,username,permalink,like_count",
+#         "limit":  max_results,
+#     })
+#     return [_fmt_thread(r) for r in result.get("data", [])]
+
+
+# @mcp.tool()
+# def threads_get_conversation(post_id: str) -> list:
+#     """
+#     Get the full conversation thread (post + all nested replies).
+#     Returns the entire reply tree for a post.
+#     """
+#     result = _threads_get(f"{post_id}/conversation", {
+#         "fields": "id,text,timestamp,username,permalink,like_count,reply_count",
+#     })
+#     return [_fmt_thread(r) for r in result.get("data", [])]
+
+
+# # ── REPLY & INTERACT ──────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def threads_reply(post_id: str, text: str) -> dict:
+#     """
+#     Reply to a thread post.
+#     post_id: the ID of the post to reply to.
+#     text: your reply text (max 500 characters).
+#     """
+#     uid = _threads_uid()
+
+#     container = _threads_post(f"{uid}/threads", {
+#         "media_type":      "TEXT",
+#         "text":            text,
+#         "reply_to_id":     post_id,
+#     })
+#     container_id = container.get("id")
+#     if not container_id:
+#         return {"error": "Failed to create reply container", "detail": container}
+
+#     result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
+#     return {
+#         "published":    True,
+#         "reply_id":     result.get("id", ""),
+#         "replied_to":   post_id,
+#         "text":         text,
+#     }
+
+
+# @mcp.tool()
+# def threads_delete_post(post_id: str) -> dict:
+#     """Permanently delete one of your Threads posts."""
+#     result = _threads_delete(post_id)
+#     return {
+#         "deleted": result.get("success", False),
+#         "post_id": post_id,
+#     }
+
+
+# @mcp.tool()
+# def threads_manage_reply(reply_id: str, action: str) -> dict:
+#     """
+#     Manage a reply on your post.
+#     action: 'hide' to hide the reply, 'unhide' to show it again.
+#     """
+#     result = _threads_post(f"{reply_id}/manage_reply", {
+#         "hide": "true" if action == "hide" else "false",
+#     })
+#     return {
+#         "reply_id": reply_id,
+#         "action":   action,
+#         "success":  result.get("success", False),
+#     }
+
+
+# # ── INSIGHTS ──────────────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def threads_get_post_insights(post_id: str) -> dict:
+#     """
+#     Get engagement metrics for a specific post:
+#     views, likes, replies, reposts, quotes.
+#     """
+#     result = _threads_get(f"{post_id}/insights", {
+#         "metric": "views,likes,replies,reposts,quotes",
+#     })
+#     insights = {}
+#     for item in result.get("data", []):
+#         insights[item["name"]] = item.get("values", [{}])[0].get("value", 0)
+#     return {"post_id": post_id, "insights": insights}
+
+
+# @mcp.tool()
+# def threads_get_account_insights(
+#     period: str = "day",
+#     since: str = None,
+#     until: str = None,
+# ) -> dict:
+#     """
+#     Get account-level analytics.
+#     period: 'day', 'week', 'days_28', 'month', 'lifetime'
+#     since / until: optional date range 'YYYY-MM-DD'
+#     Metrics: views, likes, replies, reposts, quotes, followers_count.
+#     """
+#     uid    = _threads_uid()
+#     params = {
+#         "metric": "views,likes,replies,reposts,quotes,followers_count",
+#         "period": period,
+#     }
+#     if since:
+#         import time, datetime as _dtlib
+#         params["since"] = int(time.mktime(_dtlib.datetime.strptime(since, "%Y-%m-%d").timetuple()))
+#     if until:
+#         import time, datetime as _dtlib
+#         params["until"] = int(time.mktime(_dtlib.datetime.strptime(until, "%Y-%m-%d").timetuple()))
+
+#     result   = _threads_get(f"{uid}/threads_insights", params)
+#     insights = {}
+#     for item in result.get("data", []):
+#         insights[item["name"]] = item.get("values", [{}])[0].get("value", 0)
+#     return {"period": period, "insights": insights}
+
+
+# # ── SEARCH & MENTIONS ─────────────────────────────────────────────────────────
+
+# @mcp.tool()
+# def threads_search(keyword: str, max_results: int = 20) -> list:
+#     """
+#     Search public Threads posts by keyword.
+#     Returns matching posts with text, username, and timestamp.
+#     """
+#     result = _threads_get("threads", {
+#         "q":      keyword,
+#         "fields": "id,text,timestamp,username,permalink,like_count,reply_count",
+#         "limit":  max_results,
+#     })
+#     return [_fmt_thread(p) for p in result.get("data", [])]
+
+
+# @mcp.tool()
+# def threads_get_mentions(max_results: int = 20) -> list:
+#     """Get recent posts where you have been mentioned (@yourusername)."""
+#     uid    = _threads_uid()
+#     result = _threads_get(f"{uid}/threads", {
+#         "fields":   "id,text,timestamp,username,permalink,like_count",
+#         "limit":    max_results,
+#         "mentioned_user_id": uid,
+#     })
+#     return [_fmt_thread(p) for p in result.get("data", [])]
+
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# LINKEDIN
+# ══════════════════════════════════════════════════════════════════════════════
+# Auth: OAuth2 via linkedin_auth.py — generates tokens\linkedin_token.json
+# Setup:
+#   1. pip install requests python-dotenv
+#   2. Set in .env: LINKEDIN_CLIENT_ID, LINKEDIN_PRIMARY_CLIENT_SECRET
+#   3. Run linkedin_auth.py once → tokens\linkedin_token.json
+# ══════════════════════════════════════════════════════════════════════════════
+ 
+import json
+import time
+import requests as _requests
+ 
+LINKEDIN_TOKEN_FILE = r"tokens\linkedin_token.json"
+LINKEDIN_V2         = "https://api.linkedin.com/v2"
+LINKEDIN_USERINFO   = "https://api.linkedin.com/v2/userinfo"
+LINKEDIN_UGC        = "https://api.linkedin.com/v2/ugcPosts"
+ 
+ 
+def _get_linkedin_token() -> str:
+    """Load access token, raise clearly if missing or expired."""
+    if not os.path.exists(LINKEDIN_TOKEN_FILE):
+        raise FileNotFoundError(
+            "LinkedIn token not found. Run linkedin_auth.py first."
+        )
+    with open(LINKEDIN_TOKEN_FILE) as f:
+        data = json.load(f)
+    obtained_at = data.get("obtained_at", 0)
+    expires_in  = data.get("expires_in", 0)
+    if obtained_at and expires_in:
+        elapsed = int(time.time()) - obtained_at
+        if elapsed >= expires_in:
+            raise ValueError(
+                f"LinkedIn token expired. Run linkedin_auth.py again."
+            )
+    return data["access_token"]
+ 
+ 
+def _li_headers() -> dict:
     return {
-        "post_id":    p.get("id", ""),
-        "text":       p.get("text", ""),
-        "media_type": p.get("media_type", ""),
-        "timestamp":  p.get("timestamp", ""),
-        "permalink":  p.get("permalink", ""),
-        "username":   p.get("username", ""),
-        "like_count": p.get("like_count", 0),
-        "reply_count": p.get("reply_count", 0),
-        "repost_count": p.get("repost_count", 0),
+        "Authorization":               f"Bearer {_get_linkedin_token()}",
+        "Content-Type":                "application/json",
+        "X-Restli-Protocol-Version":   "2.0.0",
     }
-
-
+ 
+ 
+def _li_person_urn() -> str:
+    """Get the current user's LinkedIn person URN."""
+    resp = _requests.get(LINKEDIN_USERINFO, headers=_li_headers())
+    resp.raise_for_status()
+    sub = resp.json().get("sub", "")
+    return f"urn:li:person:{sub}"
+ 
+ 
 # ── PROFILE ───────────────────────────────────────────────────────────────────
-
+ 
 @mcp.tool()
-def threads_get_profile() -> dict:
-    """Get your Threads profile: username, name, bio, and profile picture."""
-    uid    = _threads_uid()
-    result = _threads_get(uid, {
-        "fields": "id,username,name,threads_profile_picture_url,threads_biography"
-    })
+def linkedin_get_profile() -> dict:
+    """
+    Get your own LinkedIn profile: name, email, picture, and LinkedIn ID.
+    """
+    resp = _requests.get(LINKEDIN_USERINFO, headers=_li_headers())
+    resp.raise_for_status()
+    d = resp.json()
     return {
-        "user_id":  result.get("id", ""),
-        "username": result.get("username", ""),
-        "name":     result.get("name", ""),
-        "bio":      result.get("threads_biography", ""),
-        "picture":  result.get("threads_profile_picture_url", ""),
+        "linkedin_id": d.get("sub", ""),
+        "name":        d.get("name", ""),
+        "first_name":  d.get("given_name", ""),
+        "last_name":   d.get("family_name", ""),
+        "email":       d.get("email", ""),
+        "picture_url": d.get("picture", ""),
     }
-
-
-# ── PUBLISH ───────────────────────────────────────────────────────────────────
-
+ 
+ 
+# ── POSTS ─────────────────────────────────────────────────────────────────────
+ 
 @mcp.tool()
-def threads_post_text(text: str) -> dict:
+def linkedin_create_post(text: str, visibility: str = "PUBLIC") -> dict:
     """
-    Post a text-only thread to your Threads account.
-    text: the content of your post (max 500 characters).
+    Create a text post on your LinkedIn profile.
+    text: content of your post (line breaks supported).
+    visibility: 'PUBLIC' (everyone) or 'CONNECTIONS' (connections only).
     """
-    uid = _threads_uid()
-
-    # Step 1: Create media container
-    container = _threads_post(f"{uid}/threads", {
-        "media_type": "TEXT",
-        "text":       text,
-    })
-    container_id = container.get("id")
-    if not container_id:
-        return {"error": "Failed to create thread container", "detail": container}
-
-    # Step 2: Publish container
-    result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
+    author = _li_person_urn()
+    body   = {
+        "author":         author,
+        "lifecycleState": "PUBLISHED",
+        "specificContent": {
+            "com.linkedin.ugc.ShareContent": {
+                "shareCommentary":    {"text": text},
+                "shareMediaCategory": "NONE",
+            }
+        },
+        "visibility": {
+            "com.linkedin.ugc.MemberNetworkVisibility": visibility
+        },
+    }
+    resp = _requests.post(LINKEDIN_UGC, headers=_li_headers(), json=body)
+    resp.raise_for_status()
+    post_id = resp.headers.get("x-restli-id", "")
     return {
-        "published": True,
-        "post_id":   result.get("id", ""),
-        "text":      text,
+        "created":    True,
+        "post_id":    post_id,
+        "visibility": visibility,
+        "text_preview": text[:120] + "..." if len(text) > 120 else text,
+        "post_url":   f"https://www.linkedin.com/feed/update/{post_id}",
     }
-
-
+ 
+ 
 @mcp.tool()
-def threads_post_image(image_url: str, text: str = "") -> dict:
-    """
-    Post an image thread.
-    image_url: publicly accessible direct URL to image (jpg/png/gif/webp).
-    text: optional caption (max 500 characters).
-    """
-    uid = _threads_uid()
-
-    container = _threads_post(f"{uid}/threads", {
-        "media_type": "IMAGE",
-        "image_url":  image_url,
-        "text":       text,
-    })
-    container_id = container.get("id")
-    if not container_id:
-        return {"error": "Failed to create image container", "detail": container}
-
-    result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
-    return {
-        "published": True,
-        "post_id":   result.get("id", ""),
-        "text":      text,
-        "image_url": image_url,
-    }
-
-
-@mcp.tool()
-def threads_post_video(video_url: str, text: str = "") -> dict:
-    """
-    Post a video thread.
-    video_url: publicly accessible direct URL to video (mp4).
-    text: optional caption (max 500 characters).
-    """
-    uid = _threads_uid()
-
-    container = _threads_post(f"{uid}/threads", {
-        "media_type": "VIDEO",
-        "video_url":  video_url,
-        "text":       text,
-    })
-    container_id = container.get("id")
-    if not container_id:
-        return {"error": "Failed to create video container", "detail": container}
-
-    result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
-    return {
-        "published": True,
-        "post_id":   result.get("id", ""),
-        "text":      text,
-        "video_url": video_url,
-    }
-
-
-@mcp.tool()
-def threads_post_carousel(items: list, text: str = "") -> dict:
-    """
-    Post a carousel (multiple images/videos) thread.
-    items: list of dicts, each with 'type' ('IMAGE' or 'VIDEO') and 'url'.
-      e.g. [{'type': 'IMAGE', 'url': 'https://...'}, {'type': 'IMAGE', 'url': 'https://...'}]
-    text: optional caption for the carousel.
-    Max 20 items per carousel.
-    """
-    uid = _threads_uid()
-
-    # Step 1: Create individual item containers
-    child_ids = []
-    for item in items[:20]:
-        media_type = item.get("type", "IMAGE").upper()
-        url_key    = "video_url" if media_type == "VIDEO" else "image_url"
-        child = _threads_post(f"{uid}/threads", {
-            "media_type":    media_type,
-            "is_carousel_item": True,
-            url_key:         item["url"],
-        })
-        if "id" not in child:
-            return {"error": f"Failed to create carousel item", "detail": child}
-        child_ids.append(child["id"])
-
-    # Step 2: Create carousel container
-    container = _threads_post(f"{uid}/threads", {
-        "media_type":   "CAROUSEL",
-        "children":     ",".join(child_ids),
-        "text":         text,
-    })
-    container_id = container.get("id")
-    if not container_id:
-        return {"error": "Failed to create carousel container", "detail": container}
-
-    # Step 3: Publish
-    result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
-    return {
-        "published":   True,
-        "post_id":     result.get("id", ""),
-        "text":        text,
-        "item_count":  len(child_ids),
-    }
-
-
-# ── READ POSTS ────────────────────────────────────────────────────────────────
-
-@mcp.tool()
-def threads_list_my_posts(max_results: int = 10) -> list:
-    """List your recent Threads posts with text, timestamp, likes and replies."""
-    uid    = _threads_uid()
-    result = _threads_get(f"{uid}/threads", {
-        "fields":   "id,text,media_type,timestamp,permalink,like_count,reply_count,repost_count",
-        "limit":    max_results,
-    })
-    return [_fmt_thread(p) for p in result.get("data", [])]
-
-
-@mcp.tool()
-def threads_get_post(post_id: str) -> dict:
-    """Get full details of a specific post by its ID."""
-    result = _threads_get(post_id, {
-        "fields": "id,text,media_type,timestamp,permalink,like_count,reply_count,repost_count,username"
-    })
-    return _fmt_thread(result)
-
-
-@mcp.tool()
-def threads_get_replies(post_id: str, max_results: int = 20) -> list:
-    """Get all replies to a specific post."""
-    result = _threads_get(f"{post_id}/replies", {
-        "fields": "id,text,timestamp,username,permalink,like_count",
-        "limit":  max_results,
-    })
-    return [_fmt_thread(r) for r in result.get("data", [])]
-
-
-@mcp.tool()
-def threads_get_conversation(post_id: str) -> list:
-    """
-    Get the full conversation thread (post + all nested replies).
-    Returns the entire reply tree for a post.
-    """
-    result = _threads_get(f"{post_id}/conversation", {
-        "fields": "id,text,timestamp,username,permalink,like_count,reply_count",
-    })
-    return [_fmt_thread(r) for r in result.get("data", [])]
-
-
-# ── REPLY & INTERACT ──────────────────────────────────────────────────────────
-
-@mcp.tool()
-def threads_reply(post_id: str, text: str) -> dict:
-    """
-    Reply to a thread post.
-    post_id: the ID of the post to reply to.
-    text: your reply text (max 500 characters).
-    """
-    uid = _threads_uid()
-
-    container = _threads_post(f"{uid}/threads", {
-        "media_type":      "TEXT",
-        "text":            text,
-        "reply_to_id":     post_id,
-    })
-    container_id = container.get("id")
-    if not container_id:
-        return {"error": "Failed to create reply container", "detail": container}
-
-    result = _threads_post(f"{uid}/threads_publish", {"creation_id": container_id})
-    return {
-        "published":    True,
-        "reply_id":     result.get("id", ""),
-        "replied_to":   post_id,
-        "text":         text,
-    }
-
-
-@mcp.tool()
-def threads_delete_post(post_id: str) -> dict:
-    """Permanently delete one of your Threads posts."""
-    result = _threads_delete(post_id)
-    return {
-        "deleted": result.get("success", False),
-        "post_id": post_id,
-    }
-
-
-@mcp.tool()
-def threads_manage_reply(reply_id: str, action: str) -> dict:
-    """
-    Manage a reply on your post.
-    action: 'hide' to hide the reply, 'unhide' to show it again.
-    """
-    result = _threads_post(f"{reply_id}/manage_reply", {
-        "hide": "true" if action == "hide" else "false",
-    })
-    return {
-        "reply_id": reply_id,
-        "action":   action,
-        "success":  result.get("success", False),
-    }
-
-
-# ── INSIGHTS ──────────────────────────────────────────────────────────────────
-
-@mcp.tool()
-def threads_get_post_insights(post_id: str) -> dict:
-    """
-    Get engagement metrics for a specific post:
-    views, likes, replies, reposts, quotes.
-    """
-    result = _threads_get(f"{post_id}/insights", {
-        "metric": "views,likes,replies,reposts,quotes",
-    })
-    insights = {}
-    for item in result.get("data", []):
-        insights[item["name"]] = item.get("values", [{}])[0].get("value", 0)
-    return {"post_id": post_id, "insights": insights}
-
-
-@mcp.tool()
-def threads_get_account_insights(
-    period: str = "day",
-    since: str = None,
-    until: str = None,
+def linkedin_create_post_with_link(
+    text: str,
+    url: str,
+    url_title: str = "",
+    url_description: str = "",
+    visibility: str = "PUBLIC",
 ) -> dict:
     """
-    Get account-level analytics.
-    period: 'day', 'week', 'days_28', 'month', 'lifetime'
-    since / until: optional date range 'YYYY-MM-DD'
-    Metrics: views, likes, replies, reposts, quotes, followers_count.
+    Create a LinkedIn post that includes a link/article preview.
+    text: post caption.
+    url: the article or webpage URL to share.
+    url_title: title shown in the link preview card.
+    url_description: description shown in the link preview card.
     """
-    uid    = _threads_uid()
-    params = {
-        "metric": "views,likes,replies,reposts,quotes,followers_count",
-        "period": period,
+    author = _li_person_urn()
+    media  = {
+        "status":      "READY",
+        "originalUrl": url,
     }
-    if since:
-        import time, datetime as _dtlib
-        params["since"] = int(time.mktime(_dtlib.datetime.strptime(since, "%Y-%m-%d").timetuple()))
-    if until:
-        import time, datetime as _dtlib
-        params["until"] = int(time.mktime(_dtlib.datetime.strptime(until, "%Y-%m-%d").timetuple()))
-
-    result   = _threads_get(f"{uid}/threads_insights", params)
-    insights = {}
-    for item in result.get("data", []):
-        insights[item["name"]] = item.get("values", [{}])[0].get("value", 0)
-    return {"period": period, "insights": insights}
-
-
-# ── SEARCH & MENTIONS ─────────────────────────────────────────────────────────
-
+    if url_title:       media["title"]       = {"text": url_title}
+    if url_description: media["description"] = {"text": url_description}
+ 
+    body = {
+        "author":         author,
+        "lifecycleState": "PUBLISHED",
+        "specificContent": {
+            "com.linkedin.ugc.ShareContent": {
+                "shareCommentary":    {"text": text},
+                "shareMediaCategory": "ARTICLE",
+                "media":              [media],
+            }
+        },
+        "visibility": {
+            "com.linkedin.ugc.MemberNetworkVisibility": visibility
+        },
+    }
+    resp = _requests.post(LINKEDIN_UGC, headers=_li_headers(), json=body)
+    resp.raise_for_status()
+    post_id = resp.headers.get("x-restli-id", "")
+    return {
+        "created":      True,
+        "post_id":      post_id,
+        "url":          url,
+        "text_preview": text[:120] + "..." if len(text) > 120 else text,
+        "post_url":     f"https://www.linkedin.com/feed/update/{post_id}",
+    }
+ 
+ 
 @mcp.tool()
-def threads_search(keyword: str, max_results: int = 20) -> list:
+def linkedin_get_my_posts(count: int = 10) -> list:
     """
-    Search public Threads posts by keyword.
-    Returns matching posts with text, username, and timestamp.
+    Get your most recent LinkedIn posts.
     """
-    result = _threads_get("threads", {
-        "q":      keyword,
-        "fields": "id,text,timestamp,username,permalink,like_count,reply_count",
-        "limit":  max_results,
-    })
-    return [_fmt_thread(p) for p in result.get("data", [])]
-
-
+    author  = _li_person_urn()
+    encoded = _requests.utils.quote(author, safe="")
+    resp    = _requests.get(
+        f"{LINKEDIN_V2}/ugcPosts",
+        headers=_li_headers(),
+        params={"q": "authors", "authors": f"List({author})", "count": count},
+    )
+    resp.raise_for_status()
+    posts = []
+    for p in resp.json().get("elements", []):
+        content  = p.get("specificContent", {}).get("com.linkedin.ugc.ShareContent", {})
+        text     = content.get("shareCommentary", {}).get("text", "")
+        posts.append({
+            "post_id":    p.get("id", ""),
+            "text":       text[:200],
+            "visibility": p.get("visibility", {}).get("com.linkedin.ugc.MemberNetworkVisibility", ""),
+            "created_at": p.get("created", {}).get("time", ""),
+            "post_url":   f"https://www.linkedin.com/feed/update/{p.get('id', '')}",
+        })
+    return posts
+ 
+ 
 @mcp.tool()
-def threads_get_mentions(max_results: int = 20) -> list:
-    """Get recent posts where you have been mentioned (@yourusername)."""
-    uid    = _threads_uid()
-    result = _threads_get(f"{uid}/threads", {
-        "fields":   "id,text,timestamp,username,permalink,like_count",
-        "limit":    max_results,
-        "mentioned_user_id": uid,
-    })
-    return [_fmt_thread(p) for p in result.get("data", [])]
-
-
-
+def linkedin_delete_post(post_id: str) -> dict:
+    """
+    Delete one of your LinkedIn posts by its post ID.
+    post_id: the ID returned by linkedin_create_post or linkedin_get_my_posts.
+    """
+    encoded = _requests.utils.quote(post_id, safe="")
+    resp    = _requests.delete(
+        f"{LINKEDIN_V2}/ugcPosts/{encoded}",
+        headers=_li_headers(),
+    )
+    resp.raise_for_status()
+    return {"deleted": True, "post_id": post_id}
+ 
+ 
+# ── COMPANY PAGE ──────────────────────────────────────────────────────────────
+ 
+@mcp.tool()
+def linkedin_get_company_pages() -> list:
+    """
+    List all LinkedIn company pages you are an admin of.
+    Returns company name, ID, and URN — needed for posting on behalf of a page.
+    """
+    resp = _requests.get(
+        f"{LINKEDIN_V2}/organizationAcls",
+        headers=_li_headers(),
+        params={
+            "q":          "roleAssignee",
+            "role":       "ADMINISTRATOR",
+            "projection": "(elements*(organization~(id,localizedName,vanityName)))",
+        },
+    )
+    resp.raise_for_status()
+    pages = []
+    for el in resp.json().get("elements", []):
+        org = el.get("organization~", {})
+        pages.append({
+            "company_id":  org.get("id", ""),
+            "company_urn": f"urn:li:organization:{org.get('id', '')}",
+            "name":        org.get("localizedName", ""),
+            "vanity_name": org.get("vanityName", ""),
+            "page_url":    f"https://www.linkedin.com/company/{org.get('vanityName', '')}",
+        })
+    return pages
+ 
+ 
+@mcp.tool()
+def linkedin_post_as_company(
+    company_urn: str,
+    text: str,
+    visibility: str = "PUBLIC",
+) -> dict:
+    """
+    Post on a LinkedIn company page you manage.
+    company_urn: from linkedin_get_company_pages() e.g. 'urn:li:organization:12345'
+    """
+    body = {
+        "author":         company_urn,
+        "lifecycleState": "PUBLISHED",
+        "specificContent": {
+            "com.linkedin.ugc.ShareContent": {
+                "shareCommentary":    {"text": text},
+                "shareMediaCategory": "NONE",
+            }
+        },
+        "visibility": {
+            "com.linkedin.ugc.MemberNetworkVisibility": visibility
+        },
+    }
+    resp = _requests.post(LINKEDIN_UGC, headers=_li_headers(), json=body)
+    resp.raise_for_status()
+    post_id = resp.headers.get("x-restli-id", "")
+    return {
+        "created":      True,
+        "post_id":      post_id,
+        "company_urn":  company_urn,
+        "text_preview": text[:120] + "..." if len(text) > 120 else text,
+        "post_url":     f"https://www.linkedin.com/feed/update/{post_id}",
+    }
+ 
+ 
+# ── ENGAGEMENT ────────────────────────────────────────────────────────────────
+ 
+@mcp.tool()
+def linkedin_get_post_stats(post_id: str) -> dict:
+    """
+    Get like count and comment count for one of your posts.
+    post_id: from linkedin_create_post or linkedin_get_my_posts.
+    """
+    encoded = _requests.utils.quote(post_id, safe="")
+    resp    = _requests.get(
+        f"{LINKEDIN_V2}/socialActions/{encoded}",
+        headers=_li_headers(),
+    )
+    resp.raise_for_status()
+    d = resp.json()
+    return {
+        "post_id":       post_id,
+        "like_count":    d.get("likesSummary",    {}).get("totalLikes",                0),
+        "comment_count": d.get("commentsSummary", {}).get("totalFirstLevelComments",   0),
+        "liked_by_me":   d.get("likesSummary",    {}).get("likedByCurrentUser",        False),
+    }
+ 
+ 
 # ══════════════════════════════════════════════════════════════════════════════
 # ENTRY POINT
 # ══════════════════════════════════════════════════════════════════════════════
