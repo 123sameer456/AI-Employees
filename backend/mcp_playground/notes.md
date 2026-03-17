@@ -4,7 +4,7 @@ Not Working but present:
 2- Linkedin Page
 3- Meta Marketing
 
-Working and present
+Working and present (need to be make Production ready)
 1- Google Docs
 2- Google Sheets
 3- Google Drive
@@ -16,3 +16,5 @@ Working and present
 9- Meta Facebook
 10- Meta Instagram
 11- Linkedin Profile
+12- Slack
+13- Internet Browsing
