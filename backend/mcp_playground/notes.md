@@ -18,3 +18,5 @@ Working and present (need to be make Production ready)
 11- Linkedin Profile
 12- Slack
 13- Internet Browsing
+14- Image Generation ( Dall-e, Nano Banana)
+15- Dropbox (working)

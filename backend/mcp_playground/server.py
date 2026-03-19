@@ -3919,979 +3919,1335 @@ mcp = FastMCP(
 #     }
  
 
+# # ══════════════════════════════════════════════════════════════════════════════
+# # SLACK
+# # ══════════════════════════════════════════════════════════════════════════════
+# # Setup:
+# #   1. pip install slack-sdk python-dotenv
+# #   2. Add to .env: SLACK_BOT_USER_OAUTH_TOKEN=xoxb-...
+# # ══════════════════════════════════════════════════════════════════════════════
+ 
+# def get_slack():
+#     """Return a Slack WebClient using the bot token from .env."""
+#     try:
+#         from dotenv import load_dotenv
+#         load_dotenv()
+#     except ImportError:
+#         pass
+#     from slack_sdk import WebClient
+#     token = os.environ.get("SLACK_BOT_USER_OAUTH_TOKEN", "")
+#     if not token:
+#         raise ValueError(
+#             "SLACK_BOT_USER_OAUTH_TOKEN not set. "
+#             "Add it to your .env file or environment variables."
+#         )
+#     return WebClient(token=token)
+ 
+ 
+# def _channel_id(client, name_or_id: str) -> str:
+#     """Resolve a channel name like '#general' or 'general' to its ID."""
+#     if name_or_id.startswith("C") and len(name_or_id) > 8:
+#         return name_or_id  # already an ID
+#     name = name_or_id.lstrip("#")
+#     resp = client.conversations_list(limit=200, types="public_channel,private_channel")
+#     for ch in resp.get("channels", []):
+#         if ch["name"] == name:
+#             return ch["id"]
+#     raise ValueError(f"Channel not found: {name_or_id}")
+ 
+ 
+# def _user_id(client, email_or_id: str) -> str:
+#     """Resolve an email, @username, display name, or real name to a Slack user ID."""
+#     val = email_or_id.lstrip("@")
+#     if val.startswith("U") and len(val) > 6:
+#         return val
+#     if "@" in val:
+#         try:
+#             resp = client.users_lookupByEmail(email=val)
+#             return resp["user"]["id"]
+#         except Exception:
+#             pass
+#     resp = client.users_list(limit=200)
+#     needle = val.lower()
+#     for u in resp.get("members", []):
+#         if u.get("deleted"):
+#             continue
+#         profile = u.get("profile", {})
+#         if any(
+#             needle == (field or "").lower()
+#             for field in [
+#                 u.get("name"),
+#                 profile.get("display_name"),
+#                 profile.get("real_name"),
+#                 u.get("real_name"),
+#             ]
+#         ):
+#             return u["id"]
+#     raise ValueError(
+#         f"Slack user not found: '{email_or_id}'. "
+#         "Try using their email address for best results."
+#     )
+ 
+ 
+# def _resolve_mentions(client, text: str) -> str:
+#     """Replace @name patterns with proper Slack <@USER_ID> mentions."""
+#     import re
+#     def replace_mention(match):
+#         name = match.group(1)
+#         try:
+#             uid = _user_id(client, name)
+#             return f"<@{uid}>"
+#         except ValueError:
+#             return match.group(0)
+#     return re.sub(r"@([\w.+-]+)", replace_mention, text)
+ 
+ 
+# # ── MESSAGING ─────────────────────────────────────────────────────────────────
+ 
+# @mcp.tool()
+# def slack_send_message(channel: str, text: str) -> dict:
+#     """
+#     Send a message to a public or private channel.
+#     channel: channel name e.g. 'general' or '#general', or channel ID.
+#     text: message content. Use @username or @email to mention people e.g. 'Hello @john'.
+#     """
+#     client       = get_slack()
+#     ch_id        = _channel_id(client, channel)
+#     resolved     = _resolve_mentions(client, text)
+#     resp         = client.chat_postMessage(channel=ch_id, text=resolved)
+#     return {
+#         "sent":       True,
+#         "channel":    channel,
+#         "message_ts": resp["ts"],
+#         "text":       resolved,
+#     }
+ 
+ 
+# @mcp.tool()
+# def slack_send_dm(user: str, text: str) -> dict:
+#     """
+#     Send a direct message to a user.
+#     user: email address (most reliable), display name, or Slack user ID.
+#     NOTE: The recipient must be a member of your Slack workspace.
+#           DMs appear in their Slack inbox under Direct Messages.
+#     """
+#     client  = get_slack()
+#     user_id = _user_id(client, user)
+#     # conversations_open creates or reopens a DM channel
+#     resp    = client.conversations_open(users=[user_id])
+#     dm_id   = resp["channel"]["id"]
+#     already_open = resp["channel"].get("is_open", False)
+#     msg     = client.chat_postMessage(channel=dm_id, text=text)
+#     return {
+#         "sent":        True,
+#         "to":          user,
+#         "user_id":     user_id,
+#         "dm_channel":  dm_id,
+#         "message_ts":  msg["ts"],
+#         "text":        text,
+#         "note": (
+#             "Message delivered to their Slack DM inbox. "
+#             "They will see it under Direct Messages in Slack."
+#         ),
+#     }
+ 
+ 
+# @mcp.tool()
+# def slack_send_group_dm(users: list, text: str) -> dict:
+#     """
+#     Send a message to a group DM with multiple users.
+#     users: list of emails, display names, or user IDs.
+#     """
+#     client   = get_slack()
+#     user_ids = [_user_id(client, u) for u in users]
+#     resp     = client.conversations_open(users=user_ids)
+#     dm_id    = resp["channel"]["id"]
+#     msg      = client.chat_postMessage(channel=dm_id, text=text)
+#     return {
+#         "sent":       True,
+#         "to":         users,
+#         "message_ts": msg["ts"],
+#         "text":       text,
+#     }
+ 
+ 
+# @mcp.tool()
+# def slack_mention_user(user: str, channel: str, message: str) -> dict:
+#     """
+#     Send a message to a channel that explicitly mentions/tags a user.
+#     user: email, display name, or Slack user ID of the person to mention.
+#     channel: channel to post in e.g. 'general'
+#     message: the rest of the message after the mention.
+#     e.g. user='john@company.com', message='can you review the report?' 
+#          → posts: '@John can you review the report?'
+#     """
+#     client  = get_slack()
+#     user_id = _user_id(client, user)
+#     ch_id   = _channel_id(client, channel)
+#     text    = f"<@{user_id}> {message}"
+#     resp    = client.chat_postMessage(channel=ch_id, text=text)
+#     return {
+#         "sent":       True,
+#         "channel":    channel,
+#         "mentioned":  user,
+#         "user_id":    user_id,
+#         "message_ts": resp["ts"],
+#         "text":       text,
+#     }
+ 
+ 
+# @mcp.tool()
+# def slack_reply_to_message(channel: str, thread_ts: str, text: str) -> dict:
+#     """
+#     Reply to a message in a thread.
+#     channel: channel name or ID.
+#     thread_ts: the ts value of the parent message (get it from slack_get_messages).
+#     text: supports @mentions e.g. '@john great work!'
+#     """
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     # Auto-join so bot can post
+#     try:
+#         client.conversations_join(channel=ch_id)
+#     except Exception:
+#         pass
+#     resolved = _resolve_mentions(client, text)
+#     resp     = client.chat_postMessage(channel=ch_id, thread_ts=thread_ts, text=resolved)
+#     return {
+#         "replied":    True,
+#         "channel":    channel,
+#         "thread_ts":  thread_ts,
+#         "message_ts": resp["ts"],
+#         "text":       resolved,
+#     }
+ 
+ 
+# @mcp.tool()
+# def slack_reply_in_latest_thread(channel: str, text: str, message_index: int = 0) -> dict:
+#     """
+#     Reply in the thread of a recent message WITHOUT needing to know thread_ts.
+#     Automatically fetches the latest messages and replies to the most recent one.
+#     channel: channel name e.g. 'general'
+#     text: reply text, supports @mentions.
+#     message_index: 0 = most recent message, 1 = second most recent, etc.
+#     Use this when the user says 'reply in the same thread' or 'reply to that message'.
+#     """
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     try:
+#         client.conversations_join(channel=ch_id)
+#     except Exception:
+#         pass
+#     # Fetch recent messages to get thread_ts
+#     history  = client.conversations_history(channel=ch_id, limit=20)
+#     messages = history.get("messages", [])
+#     if not messages:
+#         return {"error": f"No messages found in #{channel}"}
+#     if message_index >= len(messages):
+#         message_index = 0
+#     parent   = messages[message_index]
+#     # Use thread_ts if message is already in a thread, else use its own ts
+#     thread_ts = parent.get("thread_ts") or parent.get("ts")
+#     resolved  = _resolve_mentions(client, text)
+#     resp      = client.chat_postMessage(channel=ch_id, thread_ts=thread_ts, text=resolved)
+#     return {
+#         "replied":       True,
+#         "channel":       channel,
+#         "thread_ts":     thread_ts,
+#         "parent_text":   parent.get("text", "")[:100],
+#         "message_ts":    resp["ts"],
+#         "text":          resolved,
+#     }
+ 
+ 
+# @mcp.tool()
+# def slack_edit_message(channel: str, message_ts: str, new_text: str) -> dict:
+#     """
+#     Edit a previously sent message.
+#     message_ts: timestamp of the message to edit.
+#     """
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     resp   = client.chat_update(channel=ch_id, ts=message_ts, text=new_text)
+#     return {"edited": True, "channel": channel, "message_ts": message_ts, "new_text": new_text}
+ 
+ 
+# @mcp.tool()
+# def slack_delete_message(channel: str, message_ts: str) -> dict:
+#     """Delete a message by its timestamp."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     client.chat_delete(channel=ch_id, ts=message_ts)
+#     return {"deleted": True, "channel": channel, "message_ts": message_ts}
+ 
+ 
+# @mcp.tool()
+# def slack_add_reaction(channel: str, message_ts: str, emoji: str) -> dict:
+#     """
+#     Add an emoji reaction to a message.
+#     emoji: emoji name without colons e.g. 'thumbsup', 'fire', 'white_check_mark'
+#     """
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     client.reactions_add(channel=ch_id, timestamp=message_ts, name=emoji)
+#     return {"reacted": True, "emoji": emoji, "message_ts": message_ts}
+ 
+ 
+# @mcp.tool()
+# def slack_remove_reaction(channel: str, message_ts: str, emoji: str) -> dict:
+#     """Remove an emoji reaction from a message."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     client.reactions_remove(channel=ch_id, timestamp=message_ts, name=emoji)
+#     return {"removed": True, "emoji": emoji, "message_ts": message_ts}
+ 
+ 
+# # ── READING MESSAGES ──────────────────────────────────────────────────────────
+ 
+# @mcp.tool()
+# def slack_get_messages(channel: str, limit: int = 20) -> list:
+#     """
+#     Get recent messages from a channel.
+#     Returns messages with timestamp (ts), user, text, and reply count.
+#     The ts field is used as thread_ts when replying in a thread.
+#     Bot auto-joins the channel if not already a member.
+#     """
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     # Auto-join public channel so bot can read it
+#     try:
+#         client.conversations_join(channel=ch_id)
+#     except Exception:
+#         pass  # already a member or private channel — ignore
+#     resp = client.conversations_history(channel=ch_id, limit=limit)
+#     return [
+#         {
+#             "ts":        m.get("ts", ""),
+#             "user":      m.get("user", m.get("bot_id", "unknown")),
+#             "text":      m.get("text", ""),
+#             "reply_count": m.get("reply_count", 0),
+#             "thread_ts": m.get("thread_ts", m.get("ts", "")),
+#             "reactions": [
+#                 {"emoji": r["name"], "count": r["count"]}
+#                 for r in m.get("reactions", [])
+#             ],
+#         }
+#         for m in resp.get("messages", [])
+#     ]
+ 
+ 
+# @mcp.tool()
+# def slack_get_thread_replies(channel: str, thread_ts: str) -> list:
+#     """Get all replies in a message thread."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     resp   = client.conversations_replies(channel=ch_id, ts=thread_ts)
+#     return [
+#         {
+#             "ts":   m.get("ts", ""),
+#             "user": m.get("user", ""),
+#             "text": m.get("text", ""),
+#         }
+#         for m in resp.get("messages", [])
+#     ]
+ 
+ 
+# @mcp.tool()
+# def slack_search_messages(query: str, count: int = 10) -> list:
+#     """
+#     Search for messages across all channels.
+#     query: search terms e.g. 'budget report' or 'from:@john meeting'
+#     Note: requires user token scope, may not work with bot-only tokens.
+#     """
+#     client = get_slack()
+#     resp   = client.search_messages(query=query, count=count)
+#     matches = resp.get("messages", {}).get("matches", [])
+#     return [
+#         {
+#             "channel":  m.get("channel", {}).get("name", ""),
+#             "user":     m.get("username", ""),
+#             "text":     m.get("text", ""),
+#             "ts":       m.get("ts", ""),
+#             "permalink": m.get("permalink", ""),
+#         }
+#         for m in matches
+#     ]
+ 
+ 
+# # ── CHANNELS ──────────────────────────────────────────────────────────────────
+ 
+# @mcp.tool()
+# def slack_list_channels(include_private: bool = False) -> list:
+#     """
+#     List all channels in the workspace.
+#     include_private: if True, also lists private channels the bot is a member of.
+#     """
+#     client = get_slack()
+#     types  = "public_channel,private_channel" if include_private else "public_channel"
+#     resp   = client.conversations_list(limit=200, types=types)
+#     return [
+#         {
+#             "id":          ch["id"],
+#             "name":        ch["name"],
+#             "is_private":  ch.get("is_private", False),
+#             "is_archived": ch.get("is_archived", False),
+#             "members":     ch.get("num_members", 0),
+#             "topic":       ch.get("topic", {}).get("value", ""),
+#             "purpose":     ch.get("purpose", {}).get("value", ""),
+#         }
+#         for ch in resp.get("channels", [])
+#     ]
+ 
+ 
+# @mcp.tool()
+# def slack_create_channel(name: str, is_private: bool = False) -> dict:
+#     """
+#     Create a new Slack channel.
+#     name: lowercase, no spaces e.g. 'project-alpha'
+#     is_private: if True, creates a private channel.
+#     """
+#     client = get_slack()
+#     resp   = client.conversations_create(
+#         name=name.lower().replace(" ", "-"),
+#         is_private=is_private,
+#     )
+#     ch = resp["channel"]
+#     return {
+#         "created":    True,
+#         "channel_id": ch["id"],
+#         "name":       ch["name"],
+#         "is_private": ch.get("is_private", False),
+#     }
+ 
+ 
+# @mcp.tool()
+# def slack_archive_channel(channel: str) -> dict:
+#     """Archive a channel (makes it read-only and hidden from sidebar)."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     client.conversations_archive(channel=ch_id)
+#     return {"archived": True, "channel": channel}
+ 
+ 
+# @mcp.tool()
+# def slack_unarchive_channel(channel: str) -> dict:
+#     """Unarchive a previously archived channel."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     client.conversations_unarchive(channel=ch_id)
+#     return {"unarchived": True, "channel": channel}
+ 
+ 
+# @mcp.tool()
+# def slack_set_channel_topic(channel: str, topic: str) -> dict:
+#     """Set the topic of a channel."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     client.conversations_setTopic(channel=ch_id, topic=topic)
+#     return {"updated": True, "channel": channel, "topic": topic}
+ 
+ 
+# @mcp.tool()
+# def slack_set_channel_purpose(channel: str, purpose: str) -> dict:
+#     """Set the purpose/description of a channel."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     client.conversations_setPurpose(channel=ch_id, purpose=purpose)
+#     return {"updated": True, "channel": channel, "purpose": purpose}
+ 
+ 
+# @mcp.tool()
+# def slack_get_channel_info(channel: str) -> dict:
+#     """Get detailed info about a channel including members, topic, and purpose."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     resp   = client.conversations_info(channel=ch_id)
+#     ch     = resp["channel"]
+#     return {
+#         "id":          ch["id"],
+#         "name":        ch["name"],
+#         "is_private":  ch.get("is_private", False),
+#         "is_archived": ch.get("is_archived", False),
+#         "members":     ch.get("num_members", 0),
+#         "topic":       ch.get("topic", {}).get("value", ""),
+#         "purpose":     ch.get("purpose", {}).get("value", ""),
+#         "created":     ch.get("created", ""),
+#     }
+ 
+ 
+# @mcp.tool()
+# def slack_join_channel(channel: str) -> dict:
+#     """Make the bot join a public channel."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     client.conversations_join(channel=ch_id)
+#     return {"joined": True, "channel": channel}
+ 
+ 
+# @mcp.tool()
+# def slack_leave_channel(channel: str) -> dict:
+#     """Make the bot leave a channel."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     client.conversations_leave(channel=ch_id)
+#     return {"left": True, "channel": channel}
+ 
+ 
+# # ── MEMBERS ───────────────────────────────────────────────────────────────────
+ 
+# @mcp.tool()
+# def slack_invite_to_channel(channel: str, users: list) -> dict:
+#     """
+#     Invite one or more users to a channel.
+#     users: list of emails, display names, or user IDs.
+#     """
+#     client   = get_slack()
+#     ch_id    = _channel_id(client, channel)
+#     user_ids = [_user_id(client, u) for u in users]
+#     client.conversations_invite(channel=ch_id, users=user_ids)
+#     return {"invited": True, "channel": channel, "users": users}
+ 
+ 
+# @mcp.tool()
+# def slack_kick_from_channel(channel: str, user: str) -> dict:
+#     """Remove a user from a channel."""
+#     client  = get_slack()
+#     ch_id   = _channel_id(client, channel)
+#     user_id = _user_id(client, user)
+#     client.conversations_kick(channel=ch_id, user=user_id)
+#     return {"removed": True, "channel": channel, "user": user}
+ 
+ 
+# @mcp.tool()
+# def slack_list_channel_members(channel: str) -> list:
+#     """List all members of a channel."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     resp   = client.conversations_members(channel=ch_id)
+#     members = []
+#     for uid in resp.get("members", []):
+#         try:
+#             info = client.users_info(user=uid)
+#             u    = info["user"]
+#             members.append({
+#                 "user_id":      uid,
+#                 "name":         u.get("name", ""),
+#                 "display_name": u.get("profile", {}).get("display_name", ""),
+#                 "real_name":    u.get("real_name", ""),
+#                 "email":        u.get("profile", {}).get("email", ""),
+#                 "is_bot":       u.get("is_bot", False),
+#             })
+#         except Exception:
+#             members.append({"user_id": uid})
+#     return members
+ 
+ 
+# # ── USERS ─────────────────────────────────────────────────────────────────────
+ 
+# @mcp.tool()
+# def slack_list_users() -> list:
+#     """List all users in the workspace."""
+#     client = get_slack()
+#     resp   = client.users_list()
+#     return [
+#         {
+#             "user_id":      u["id"],
+#             "name":         u.get("name", ""),
+#             "display_name": u.get("profile", {}).get("display_name", ""),
+#             "real_name":    u.get("real_name", ""),
+#             "email":        u.get("profile", {}).get("email", ""),
+#             "is_bot":       u.get("is_bot", False),
+#             "is_admin":     u.get("is_admin", False),
+#             "timezone":     u.get("tz", ""),
+#             "status":       u.get("profile", {}).get("status_text", ""),
+#         }
+#         for u in resp.get("members", [])
+#         if not u.get("deleted", False)
+#     ]
+ 
+ 
+# @mcp.tool()
+# def slack_get_user_info(user: str) -> dict:
+#     """
+#     Get detailed info about a user.
+#     user: email, display name, or user ID.
+#     """
+#     client  = get_slack()
+#     user_id = _user_id(client, user)
+#     resp    = client.users_info(user=user_id)
+#     u       = resp["user"]
+#     return {
+#         "user_id":      u["id"],
+#         "name":         u.get("name", ""),
+#         "display_name": u.get("profile", {}).get("display_name", ""),
+#         "real_name":    u.get("real_name", ""),
+#         "email":        u.get("profile", {}).get("email", ""),
+#         "phone":        u.get("profile", {}).get("phone", ""),
+#         "title":        u.get("profile", {}).get("title", ""),
+#         "timezone":     u.get("tz", ""),
+#         "is_admin":     u.get("is_admin", False),
+#         "is_bot":       u.get("is_bot", False),
+#         "status":       u.get("profile", {}).get("status_text", ""),
+#         "status_emoji": u.get("profile", {}).get("status_emoji", ""),
+#         "dnd_enabled":  False,
+#     }
+ 
+ 
+# @mcp.tool()
+# def slack_get_user_dnd(user: str) -> dict:
+#     """Check if a user has Do Not Disturb enabled."""
+#     client  = get_slack()
+#     user_id = _user_id(client, user)
+#     resp    = client.dnd_info(user=user_id)
+#     return {
+#         "user":        user,
+#         "dnd_enabled": resp.get("dnd_enabled", False),
+#         "next_dnd_start": resp.get("next_dnd_start_ts", ""),
+#         "next_dnd_end":   resp.get("next_dnd_end_ts", ""),
+#         "snooze_enabled": resp.get("snooze_enabled", False),
+#     }
+ 
+ 
+# # ── FILES ─────────────────────────────────────────────────────────────────────
+ 
+# @mcp.tool()
+# def slack_upload_file(
+#     channel: str,
+#     file_path: str,
+#     title: str = "",
+#     message: str = "",
+# ) -> dict:
+#     """
+#     Upload a file to a Slack channel.
+#     file_path: local path to the file e.g. 'C:\\reports\\q3.pdf'
+#     """
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     with open(file_path, "rb") as f:
+#         resp = client.files_upload_v2(
+#             channel=ch_id,
+#             file=f,
+#             filename=os.path.basename(file_path),
+#             title=title or os.path.basename(file_path),
+#             initial_comment=message,
+#         )
+#     return {
+#         "uploaded":  True,
+#         "channel":   channel,
+#         "file_id":   resp.get("file", {}).get("id", ""),
+#         "file_name": os.path.basename(file_path),
+#         "title":     title,
+#     }
+ 
+ 
+# @mcp.tool()
+# def slack_list_files(channel: str = None, count: int = 20) -> list:
+#     """
+#     List files shared in the workspace or in a specific channel.
+#     channel: optional — filter by channel name or ID.
+#     """
+#     client = get_slack()
+#     kwargs = {"count": count}
+#     if channel:
+#         kwargs["channel"] = _channel_id(client, channel)
+#     resp = client.files_list(**kwargs)
+#     return [
+#         {
+#             "file_id":   f["id"],
+#             "name":      f.get("name", ""),
+#             "title":     f.get("title", ""),
+#             "filetype":  f.get("filetype", ""),
+#             "size":      f.get("size", 0),
+#             "user":      f.get("username", ""),
+#             "created":   f.get("created", ""),
+#             "url":       f.get("permalink", ""),
+#         }
+#         for f in resp.get("files", [])
+#     ]
+ 
+ 
+# @mcp.tool()
+# def slack_delete_file(file_id: str) -> dict:
+#     """Delete a file from Slack by its file ID."""
+#     get_slack().files_delete(file=file_id)
+#     return {"deleted": True, "file_id": file_id}
+ 
+ 
+# # ── PINS & BOOKMARKS ──────────────────────────────────────────────────────────
+ 
+# @mcp.tool()
+# def slack_pin_message(channel: str, message_ts: str) -> dict:
+#     """Pin a message in a channel."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     client.pins_add(channel=ch_id, timestamp=message_ts)
+#     return {"pinned": True, "channel": channel, "message_ts": message_ts}
+ 
+ 
+# @mcp.tool()
+# def slack_unpin_message(channel: str, message_ts: str) -> dict:
+#     """Unpin a message from a channel."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     client.pins_remove(channel=ch_id, timestamp=message_ts)
+#     return {"unpinned": True, "channel": channel, "message_ts": message_ts}
+ 
+ 
+# @mcp.tool()
+# def slack_list_pins(channel: str) -> list:
+#     """List all pinned messages in a channel."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     resp   = client.pins_list(channel=ch_id)
+#     return [
+#         {
+#             "ts":   item.get("message", {}).get("ts", ""),
+#             "user": item.get("message", {}).get("user", ""),
+#             "text": item.get("message", {}).get("text", ""),
+#         }
+#         for item in resp.get("items", [])
+#     ]
+ 
+ 
+# @mcp.tool()
+# def slack_add_bookmark(
+#     channel: str,
+#     title: str,
+#     url: str,
+#     emoji: str = "",
+# ) -> dict:
+#     """Add a bookmark to a channel."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     resp   = client.bookmarks_add(
+#         channel_id=ch_id,
+#         title=title,
+#         type="link",
+#         link=url,
+#         emoji=emoji or None,
+#     )
+#     return {
+#         "added":       True,
+#         "channel":     channel,
+#         "bookmark_id": resp.get("bookmark", {}).get("id", ""),
+#         "title":       title,
+#         "url":         url,
+#     }
+ 
+ 
+# @mcp.tool()
+# def slack_list_bookmarks(channel: str) -> list:
+#     """List all bookmarks in a channel."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     resp   = client.bookmarks_list(channel_id=ch_id)
+#     return [
+#         {
+#             "bookmark_id": b["id"],
+#             "title":       b.get("title", ""),
+#             "url":         b.get("link", ""),
+#             "emoji":       b.get("emoji", ""),
+#         }
+#         for b in resp.get("bookmarks", [])
+#     ]
+ 
+ 
+# @mcp.tool()
+# def slack_remove_bookmark(channel: str, bookmark_id: str) -> dict:
+#     """Remove a bookmark from a channel."""
+#     client = get_slack()
+#     ch_id  = _channel_id(client, channel)
+#     client.bookmarks_remove(channel_id=ch_id, bookmark_id=bookmark_id)
+#     return {"removed": True, "channel": channel, "bookmark_id": bookmark_id}
+
+
+
+# # ══════════════════════════════════════════════════════════════════════════════
+ 
+# # ══════════════════════════════════════════════════════════════════════════════
+# # INTERNET BROWSING — Tavily
+# # ══════════════════════════════════════════════════════════════════════════════
+# # Setup:
+# #   1. pip install tavily-python
+# #   2. Get API key from https://app.tavily.com
+# #   3. Add to .env: TAVILY_API_KEY=tvly-...
+# # ══════════════════════════════════════════════════════════════════════════════
+ 
+# def get_tavily():
+#     """Return a Tavily client using the API key from .env."""
+#     try:
+#         from dotenv import load_dotenv
+#         load_dotenv()
+#     except ImportError:
+#         pass
+#     from tavily import TavilyClient
+#     key = os.environ.get("TAVILY_API_KEY", "")
+#     if not key:
+#         raise ValueError(
+#             "TAVILY_API_KEY not set. "
+#             "Get your key at https://app.tavily.com and add it to .env"
+#         )
+#     return TavilyClient(api_key=key)
+ 
+ 
+# # ── WEB SEARCH ────────────────────────────────────────────────────────────────
+ 
+# @mcp.tool()
+# def web_search(query: str, max_results: int = 5, include_answer: bool = True) -> dict:
+#     """
+#     Search the web for any topic or question.
+#     Returns an AI-generated answer plus source links with content snippets.
+#     query: what to search e.g. 'best Python frameworks 2025'
+#     max_results: number of sources to return (1-10)
+#     include_answer: if True, returns a direct AI answer on top of sources
+#     """
+#     client = get_tavily()
+#     resp   = client.search(
+#         query=query,
+#         max_results=max_results,
+#         include_answer=include_answer,
+#         include_raw_content=False,
+#     )
+#     return {
+#         "query":        query,
+#         "answer":       resp.get("answer", ""),
+#         "sources": [
+#             {
+#                 "title":   r.get("title", ""),
+#                 "url":     r.get("url", ""),
+#                 "snippet": r.get("content", ""),
+#                 "score":   round(r.get("score", 0), 3),
+#             }
+#             for r in resp.get("results", [])
+#         ],
+#         "result_count": len(resp.get("results", [])),
+#     }
+ 
+ 
+# @mcp.tool()
+# def web_search_detailed(query: str, max_results: int = 5) -> dict:
+#     """
+#     Deep web search that returns full page content from each result (not just snippets).
+#     Best for research tasks where you need complete information from sources.
+#     query: e.g. 'how to structure a SaaS pricing page'
+#     """
+#     client = get_tavily()
+#     resp   = client.search(
+#         query=query,
+#         max_results=max_results,
+#         include_answer=True,
+#         include_raw_content=True,
+#         search_depth="advanced",
+#     )
+#     return {
+#         "query":  query,
+#         "answer": resp.get("answer", ""),
+#         "sources": [
+#             {
+#                 "title":        r.get("title", ""),
+#                 "url":          r.get("url", ""),
+#                 "snippet":      r.get("content", ""),
+#                 "full_content": (r.get("raw_content") or "")[:3000],
+#                 "score":        round(r.get("score", 0), 3),
+#             }
+#             for r in resp.get("results", [])
+#         ],
+#         "result_count": len(resp.get("results", [])),
+#     }
+ 
+ 
+# # ── NEWS SEARCH ───────────────────────────────────────────────────────────────
+ 
+# @mcp.tool()
+# def web_search_news(query: str, max_results: int = 5, days: int = 7) -> dict:
+#     """
+#     Search for recent news articles on a topic.
+#     query: topic to search e.g. 'AI startups Pakistan'
+#     max_results: number of articles to return
+#     days: only return news from the last N days (default 7)
+#     """
+#     client = get_tavily()
+#     resp   = client.search(
+#         query=query,
+#         max_results=max_results,
+#         include_answer=True,
+#         topic="news",
+#         days=days,
+#     )
+#     return {
+#         "query":         query,
+#         "answer":        resp.get("answer", ""),
+#         "articles": [
+#             {
+#                 "title":     r.get("title", ""),
+#                 "url":       r.get("url", ""),
+#                 "summary":   r.get("content", ""),
+#                 "published": r.get("published_date", ""),
+#                 "score":     round(r.get("score", 0), 3),
+#             }
+#             for r in resp.get("results", [])
+#         ],
+#         "article_count": len(resp.get("results", [])),
+#         "days_searched": days,
+#     }
+ 
+ 
+# # ── EXTRACT URL CONTENT ───────────────────────────────────────────────────────
+ 
+# @mcp.tool()
+# def web_extract_url(url: str) -> dict:
+#     """
+#     Extract the full readable content from a specific URL.
+#     Useful for reading articles, blog posts, documentation, or any webpage.
+#     url: full URL e.g. 'https://example.com/article'
+#     """
+#     client  = get_tavily()
+#     resp    = client.extract(urls=[url])
+#     results = resp.get("results", [])
+#     if not results:
+#         failed = resp.get("failed_results", [])
+#         return {
+#             "url":     url,
+#             "success": False,
+#             "error":   failed[0].get("error", "No content returned") if failed else "Unknown error",
+#         }
+#     r       = results[0]
+#     content = r.get("raw_content", "")
+#     return {
+#         "url":            url,
+#         "success":        True,
+#         "title":          r.get("title", ""),
+#         "content":        content[:8000],
+#         "content_length": len(content),
+#         "truncated":      len(content) > 8000,
+#     }
+ 
+ 
+# @mcp.tool()
+# def web_extract_multiple_urls(urls: list) -> list:
+#     """
+#     Extract readable content from multiple URLs at once (max 5).
+#     urls: list of full URLs e.g. ['https://site1.com', 'https://site2.com']
+#     """
+#     client      = get_tavily()
+#     urls        = urls[:5]
+#     resp        = client.extract(urls=urls)
+#     success_map = {r["url"]: r for r in resp.get("results", [])}
+#     failed_map  = {r["url"]: r for r in resp.get("failed_results", [])}
+#     output      = []
+#     for url in urls:
+#         if url in success_map:
+#             r       = success_map[url]
+#             content = r.get("raw_content", "")
+#             output.append({
+#                 "url":       url,
+#                 "success":   True,
+#                 "title":     r.get("title", ""),
+#                 "content":   content[:5000],
+#                 "truncated": len(content) > 5000,
+#             })
+#         else:
+#             output.append({
+#                 "url":     url,
+#                 "success": False,
+#                 "error":   failed_map.get(url, {}).get("error", "Failed to extract"),
+#             })
+#     return output
+ 
+ 
+# # ── RESEARCH ──────────────────────────────────────────────────────────────────
+ 
+# @mcp.tool()
+# def web_research_topic(topic: str, max_sources: int = 5) -> dict:
+#     """
+#     Research a topic in depth — searches the web, reads top sources,
+#     and returns a comprehensive summary with citations.
+#     Best for: market research, competitor analysis, learning about a subject.
+#     topic: e.g. 'SaaS pricing strategies for startups 2025'
+#     max_sources: how many sources to pull from (3-7 recommended)
+#     """
+#     client = get_tavily()
+#     resp   = client.search(
+#         query=topic,
+#         max_results=max_sources,
+#         include_answer=True,
+#         include_raw_content=True,
+#         search_depth="advanced",
+#     )
+#     sources      = []
+#     full_content = ""
+#     for i, r in enumerate(resp.get("results", []), 1):
+#         content = (r.get("raw_content") or r.get("content", ""))[:2000]
+#         full_content += f"\n\nSource {i} — {r.get('title', '')}:\n{content}"
+#         sources.append({
+#             "index":   i,
+#             "title":   r.get("title", ""),
+#             "url":     r.get("url", ""),
+#             "snippet": r.get("content", ""),
+#         })
+#     return {
+#         "topic":        topic,
+#         "summary":      resp.get("answer", ""),
+#         "sources":      sources,
+#         "source_count": len(sources),
+#         "full_content": full_content.strip(),
+#     }
+
+
+
 # ══════════════════════════════════════════════════════════════════════════════
-# SLACK
+# IMAGE GENERATION
 # ══════════════════════════════════════════════════════════════════════════════
 # Setup:
-#   1. pip install slack-sdk python-dotenv
-#   2. Add to .env: SLACK_BOT_USER_OAUTH_TOKEN=xoxb-...
+#   pip install google-genai openai pillow
+#   .env: GOOGLE_API_KEY=AIza...   OPENAI_API_KEY=sk-...
 # ══════════════════════════════════════════════════════════════════════════════
  
-def get_slack():
-    """Return a Slack WebClient using the bot token from .env."""
+import base64
+import uuid
+from pathlib import Path
+ 
+IMG_OUTPUT_DIR = "generated_images"
+ 
+ 
+def _ensure_img_dir():
+    Path(IMG_OUTPUT_DIR).mkdir(exist_ok=True)
+ 
+ 
+def _save_image_bytes(data: bytes, ext: str = "png") -> str:
+    """Save raw image bytes to disk, return the file path."""
+    _ensure_img_dir()
+    filename = f"{IMG_OUTPUT_DIR}/{uuid.uuid4().hex}.{ext}"
+    Path(filename).write_bytes(data)
+    return filename
+ 
+ 
+# ── NANO BANANA (Gemini Image Generation) ────────────────────────────────────
+ 
+def get_gemini_client():
     try:
         from dotenv import load_dotenv
         load_dotenv()
     except ImportError:
         pass
-    from slack_sdk import WebClient
-    token = os.environ.get("SLACK_BOT_USER_OAUTH_TOKEN", "")
-    if not token:
-        raise ValueError(
-            "SLACK_BOT_USER_OAUTH_TOKEN not set. "
-            "Add it to your .env file or environment variables."
-        )
-    return WebClient(token=token)
- 
- 
-def _channel_id(client, name_or_id: str) -> str:
-    """Resolve a channel name like '#general' or 'general' to its ID."""
-    if name_or_id.startswith("C") and len(name_or_id) > 8:
-        return name_or_id  # already an ID
-    name = name_or_id.lstrip("#")
-    resp = client.conversations_list(limit=200, types="public_channel,private_channel")
-    for ch in resp.get("channels", []):
-        if ch["name"] == name:
-            return ch["id"]
-    raise ValueError(f"Channel not found: {name_or_id}")
- 
- 
-def _user_id(client, email_or_id: str) -> str:
-    """Resolve an email, @username, display name, or real name to a Slack user ID."""
-    val = email_or_id.lstrip("@")
-    if val.startswith("U") and len(val) > 6:
-        return val
-    if "@" in val:
-        try:
-            resp = client.users_lookupByEmail(email=val)
-            return resp["user"]["id"]
-        except Exception:
-            pass
-    resp = client.users_list(limit=200)
-    needle = val.lower()
-    for u in resp.get("members", []):
-        if u.get("deleted"):
-            continue
-        profile = u.get("profile", {})
-        if any(
-            needle == (field or "").lower()
-            for field in [
-                u.get("name"),
-                profile.get("display_name"),
-                profile.get("real_name"),
-                u.get("real_name"),
-            ]
-        ):
-            return u["id"]
-    raise ValueError(
-        f"Slack user not found: '{email_or_id}'. "
-        "Try using their email address for best results."
-    )
- 
- 
-def _resolve_mentions(client, text: str) -> str:
-    """Replace @name patterns with proper Slack <@USER_ID> mentions."""
-    import re
-    def replace_mention(match):
-        name = match.group(1)
-        try:
-            uid = _user_id(client, name)
-            return f"<@{uid}>"
-        except ValueError:
-            return match.group(0)
-    return re.sub(r"@([\w.+-]+)", replace_mention, text)
- 
- 
-# ── MESSAGING ─────────────────────────────────────────────────────────────────
- 
-@mcp.tool()
-def slack_send_message(channel: str, text: str) -> dict:
-    """
-    Send a message to a public or private channel.
-    channel: channel name e.g. 'general' or '#general', or channel ID.
-    text: message content. Use @username or @email to mention people e.g. 'Hello @john'.
-    """
-    client       = get_slack()
-    ch_id        = _channel_id(client, channel)
-    resolved     = _resolve_mentions(client, text)
-    resp         = client.chat_postMessage(channel=ch_id, text=resolved)
-    return {
-        "sent":       True,
-        "channel":    channel,
-        "message_ts": resp["ts"],
-        "text":       resolved,
-    }
- 
- 
-@mcp.tool()
-def slack_send_dm(user: str, text: str) -> dict:
-    """
-    Send a direct message to a user.
-    user: email address (most reliable), display name, or Slack user ID.
-    NOTE: The recipient must be a member of your Slack workspace.
-          DMs appear in their Slack inbox under Direct Messages.
-    """
-    client  = get_slack()
-    user_id = _user_id(client, user)
-    # conversations_open creates or reopens a DM channel
-    resp    = client.conversations_open(users=[user_id])
-    dm_id   = resp["channel"]["id"]
-    already_open = resp["channel"].get("is_open", False)
-    msg     = client.chat_postMessage(channel=dm_id, text=text)
-    return {
-        "sent":        True,
-        "to":          user,
-        "user_id":     user_id,
-        "dm_channel":  dm_id,
-        "message_ts":  msg["ts"],
-        "text":        text,
-        "note": (
-            "Message delivered to their Slack DM inbox. "
-            "They will see it under Direct Messages in Slack."
-        ),
-    }
- 
- 
-@mcp.tool()
-def slack_send_group_dm(users: list, text: str) -> dict:
-    """
-    Send a message to a group DM with multiple users.
-    users: list of emails, display names, or user IDs.
-    """
-    client   = get_slack()
-    user_ids = [_user_id(client, u) for u in users]
-    resp     = client.conversations_open(users=user_ids)
-    dm_id    = resp["channel"]["id"]
-    msg      = client.chat_postMessage(channel=dm_id, text=text)
-    return {
-        "sent":       True,
-        "to":         users,
-        "message_ts": msg["ts"],
-        "text":       text,
-    }
- 
- 
-@mcp.tool()
-def slack_mention_user(user: str, channel: str, message: str) -> dict:
-    """
-    Send a message to a channel that explicitly mentions/tags a user.
-    user: email, display name, or Slack user ID of the person to mention.
-    channel: channel to post in e.g. 'general'
-    message: the rest of the message after the mention.
-    e.g. user='john@company.com', message='can you review the report?' 
-         → posts: '@John can you review the report?'
-    """
-    client  = get_slack()
-    user_id = _user_id(client, user)
-    ch_id   = _channel_id(client, channel)
-    text    = f"<@{user_id}> {message}"
-    resp    = client.chat_postMessage(channel=ch_id, text=text)
-    return {
-        "sent":       True,
-        "channel":    channel,
-        "mentioned":  user,
-        "user_id":    user_id,
-        "message_ts": resp["ts"],
-        "text":       text,
-    }
- 
- 
-@mcp.tool()
-def slack_reply_to_message(channel: str, thread_ts: str, text: str) -> dict:
-    """
-    Reply to a message in a thread.
-    channel: channel name or ID.
-    thread_ts: the ts value of the parent message (get it from slack_get_messages).
-    text: supports @mentions e.g. '@john great work!'
-    """
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    # Auto-join so bot can post
-    try:
-        client.conversations_join(channel=ch_id)
-    except Exception:
-        pass
-    resolved = _resolve_mentions(client, text)
-    resp     = client.chat_postMessage(channel=ch_id, thread_ts=thread_ts, text=resolved)
-    return {
-        "replied":    True,
-        "channel":    channel,
-        "thread_ts":  thread_ts,
-        "message_ts": resp["ts"],
-        "text":       resolved,
-    }
- 
- 
-@mcp.tool()
-def slack_reply_in_latest_thread(channel: str, text: str, message_index: int = 0) -> dict:
-    """
-    Reply in the thread of a recent message WITHOUT needing to know thread_ts.
-    Automatically fetches the latest messages and replies to the most recent one.
-    channel: channel name e.g. 'general'
-    text: reply text, supports @mentions.
-    message_index: 0 = most recent message, 1 = second most recent, etc.
-    Use this when the user says 'reply in the same thread' or 'reply to that message'.
-    """
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    try:
-        client.conversations_join(channel=ch_id)
-    except Exception:
-        pass
-    # Fetch recent messages to get thread_ts
-    history  = client.conversations_history(channel=ch_id, limit=20)
-    messages = history.get("messages", [])
-    if not messages:
-        return {"error": f"No messages found in #{channel}"}
-    if message_index >= len(messages):
-        message_index = 0
-    parent   = messages[message_index]
-    # Use thread_ts if message is already in a thread, else use its own ts
-    thread_ts = parent.get("thread_ts") or parent.get("ts")
-    resolved  = _resolve_mentions(client, text)
-    resp      = client.chat_postMessage(channel=ch_id, thread_ts=thread_ts, text=resolved)
-    return {
-        "replied":       True,
-        "channel":       channel,
-        "thread_ts":     thread_ts,
-        "parent_text":   parent.get("text", "")[:100],
-        "message_ts":    resp["ts"],
-        "text":          resolved,
-    }
- 
- 
-@mcp.tool()
-def slack_edit_message(channel: str, message_ts: str, new_text: str) -> dict:
-    """
-    Edit a previously sent message.
-    message_ts: timestamp of the message to edit.
-    """
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    resp   = client.chat_update(channel=ch_id, ts=message_ts, text=new_text)
-    return {"edited": True, "channel": channel, "message_ts": message_ts, "new_text": new_text}
- 
- 
-@mcp.tool()
-def slack_delete_message(channel: str, message_ts: str) -> dict:
-    """Delete a message by its timestamp."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    client.chat_delete(channel=ch_id, ts=message_ts)
-    return {"deleted": True, "channel": channel, "message_ts": message_ts}
- 
- 
-@mcp.tool()
-def slack_add_reaction(channel: str, message_ts: str, emoji: str) -> dict:
-    """
-    Add an emoji reaction to a message.
-    emoji: emoji name without colons e.g. 'thumbsup', 'fire', 'white_check_mark'
-    """
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    client.reactions_add(channel=ch_id, timestamp=message_ts, name=emoji)
-    return {"reacted": True, "emoji": emoji, "message_ts": message_ts}
- 
- 
-@mcp.tool()
-def slack_remove_reaction(channel: str, message_ts: str, emoji: str) -> dict:
-    """Remove an emoji reaction from a message."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    client.reactions_remove(channel=ch_id, timestamp=message_ts, name=emoji)
-    return {"removed": True, "emoji": emoji, "message_ts": message_ts}
- 
- 
-# ── READING MESSAGES ──────────────────────────────────────────────────────────
- 
-@mcp.tool()
-def slack_get_messages(channel: str, limit: int = 20) -> list:
-    """
-    Get recent messages from a channel.
-    Returns messages with timestamp (ts), user, text, and reply count.
-    The ts field is used as thread_ts when replying in a thread.
-    Bot auto-joins the channel if not already a member.
-    """
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    # Auto-join public channel so bot can read it
-    try:
-        client.conversations_join(channel=ch_id)
-    except Exception:
-        pass  # already a member or private channel — ignore
-    resp = client.conversations_history(channel=ch_id, limit=limit)
-    return [
-        {
-            "ts":        m.get("ts", ""),
-            "user":      m.get("user", m.get("bot_id", "unknown")),
-            "text":      m.get("text", ""),
-            "reply_count": m.get("reply_count", 0),
-            "thread_ts": m.get("thread_ts", m.get("ts", "")),
-            "reactions": [
-                {"emoji": r["name"], "count": r["count"]}
-                for r in m.get("reactions", [])
-            ],
-        }
-        for m in resp.get("messages", [])
-    ]
- 
- 
-@mcp.tool()
-def slack_get_thread_replies(channel: str, thread_ts: str) -> list:
-    """Get all replies in a message thread."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    resp   = client.conversations_replies(channel=ch_id, ts=thread_ts)
-    return [
-        {
-            "ts":   m.get("ts", ""),
-            "user": m.get("user", ""),
-            "text": m.get("text", ""),
-        }
-        for m in resp.get("messages", [])
-    ]
- 
- 
-@mcp.tool()
-def slack_search_messages(query: str, count: int = 10) -> list:
-    """
-    Search for messages across all channels.
-    query: search terms e.g. 'budget report' or 'from:@john meeting'
-    Note: requires user token scope, may not work with bot-only tokens.
-    """
-    client = get_slack()
-    resp   = client.search_messages(query=query, count=count)
-    matches = resp.get("messages", {}).get("matches", [])
-    return [
-        {
-            "channel":  m.get("channel", {}).get("name", ""),
-            "user":     m.get("username", ""),
-            "text":     m.get("text", ""),
-            "ts":       m.get("ts", ""),
-            "permalink": m.get("permalink", ""),
-        }
-        for m in matches
-    ]
- 
- 
-# ── CHANNELS ──────────────────────────────────────────────────────────────────
- 
-@mcp.tool()
-def slack_list_channels(include_private: bool = False) -> list:
-    """
-    List all channels in the workspace.
-    include_private: if True, also lists private channels the bot is a member of.
-    """
-    client = get_slack()
-    types  = "public_channel,private_channel" if include_private else "public_channel"
-    resp   = client.conversations_list(limit=200, types=types)
-    return [
-        {
-            "id":          ch["id"],
-            "name":        ch["name"],
-            "is_private":  ch.get("is_private", False),
-            "is_archived": ch.get("is_archived", False),
-            "members":     ch.get("num_members", 0),
-            "topic":       ch.get("topic", {}).get("value", ""),
-            "purpose":     ch.get("purpose", {}).get("value", ""),
-        }
-        for ch in resp.get("channels", [])
-    ]
- 
- 
-@mcp.tool()
-def slack_create_channel(name: str, is_private: bool = False) -> dict:
-    """
-    Create a new Slack channel.
-    name: lowercase, no spaces e.g. 'project-alpha'
-    is_private: if True, creates a private channel.
-    """
-    client = get_slack()
-    resp   = client.conversations_create(
-        name=name.lower().replace(" ", "-"),
-        is_private=is_private,
-    )
-    ch = resp["channel"]
-    return {
-        "created":    True,
-        "channel_id": ch["id"],
-        "name":       ch["name"],
-        "is_private": ch.get("is_private", False),
-    }
- 
- 
-@mcp.tool()
-def slack_archive_channel(channel: str) -> dict:
-    """Archive a channel (makes it read-only and hidden from sidebar)."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    client.conversations_archive(channel=ch_id)
-    return {"archived": True, "channel": channel}
- 
- 
-@mcp.tool()
-def slack_unarchive_channel(channel: str) -> dict:
-    """Unarchive a previously archived channel."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    client.conversations_unarchive(channel=ch_id)
-    return {"unarchived": True, "channel": channel}
- 
- 
-@mcp.tool()
-def slack_set_channel_topic(channel: str, topic: str) -> dict:
-    """Set the topic of a channel."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    client.conversations_setTopic(channel=ch_id, topic=topic)
-    return {"updated": True, "channel": channel, "topic": topic}
- 
- 
-@mcp.tool()
-def slack_set_channel_purpose(channel: str, purpose: str) -> dict:
-    """Set the purpose/description of a channel."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    client.conversations_setPurpose(channel=ch_id, purpose=purpose)
-    return {"updated": True, "channel": channel, "purpose": purpose}
- 
- 
-@mcp.tool()
-def slack_get_channel_info(channel: str) -> dict:
-    """Get detailed info about a channel including members, topic, and purpose."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    resp   = client.conversations_info(channel=ch_id)
-    ch     = resp["channel"]
-    return {
-        "id":          ch["id"],
-        "name":        ch["name"],
-        "is_private":  ch.get("is_private", False),
-        "is_archived": ch.get("is_archived", False),
-        "members":     ch.get("num_members", 0),
-        "topic":       ch.get("topic", {}).get("value", ""),
-        "purpose":     ch.get("purpose", {}).get("value", ""),
-        "created":     ch.get("created", ""),
-    }
- 
- 
-@mcp.tool()
-def slack_join_channel(channel: str) -> dict:
-    """Make the bot join a public channel."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    client.conversations_join(channel=ch_id)
-    return {"joined": True, "channel": channel}
- 
- 
-@mcp.tool()
-def slack_leave_channel(channel: str) -> dict:
-    """Make the bot leave a channel."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    client.conversations_leave(channel=ch_id)
-    return {"left": True, "channel": channel}
- 
- 
-# ── MEMBERS ───────────────────────────────────────────────────────────────────
- 
-@mcp.tool()
-def slack_invite_to_channel(channel: str, users: list) -> dict:
-    """
-    Invite one or more users to a channel.
-    users: list of emails, display names, or user IDs.
-    """
-    client   = get_slack()
-    ch_id    = _channel_id(client, channel)
-    user_ids = [_user_id(client, u) for u in users]
-    client.conversations_invite(channel=ch_id, users=user_ids)
-    return {"invited": True, "channel": channel, "users": users}
- 
- 
-@mcp.tool()
-def slack_kick_from_channel(channel: str, user: str) -> dict:
-    """Remove a user from a channel."""
-    client  = get_slack()
-    ch_id   = _channel_id(client, channel)
-    user_id = _user_id(client, user)
-    client.conversations_kick(channel=ch_id, user=user_id)
-    return {"removed": True, "channel": channel, "user": user}
- 
- 
-@mcp.tool()
-def slack_list_channel_members(channel: str) -> list:
-    """List all members of a channel."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    resp   = client.conversations_members(channel=ch_id)
-    members = []
-    for uid in resp.get("members", []):
-        try:
-            info = client.users_info(user=uid)
-            u    = info["user"]
-            members.append({
-                "user_id":      uid,
-                "name":         u.get("name", ""),
-                "display_name": u.get("profile", {}).get("display_name", ""),
-                "real_name":    u.get("real_name", ""),
-                "email":        u.get("profile", {}).get("email", ""),
-                "is_bot":       u.get("is_bot", False),
-            })
-        except Exception:
-            members.append({"user_id": uid})
-    return members
- 
- 
-# ── USERS ─────────────────────────────────────────────────────────────────────
- 
-@mcp.tool()
-def slack_list_users() -> list:
-    """List all users in the workspace."""
-    client = get_slack()
-    resp   = client.users_list()
-    return [
-        {
-            "user_id":      u["id"],
-            "name":         u.get("name", ""),
-            "display_name": u.get("profile", {}).get("display_name", ""),
-            "real_name":    u.get("real_name", ""),
-            "email":        u.get("profile", {}).get("email", ""),
-            "is_bot":       u.get("is_bot", False),
-            "is_admin":     u.get("is_admin", False),
-            "timezone":     u.get("tz", ""),
-            "status":       u.get("profile", {}).get("status_text", ""),
-        }
-        for u in resp.get("members", [])
-        if not u.get("deleted", False)
-    ]
- 
- 
-@mcp.tool()
-def slack_get_user_info(user: str) -> dict:
-    """
-    Get detailed info about a user.
-    user: email, display name, or user ID.
-    """
-    client  = get_slack()
-    user_id = _user_id(client, user)
-    resp    = client.users_info(user=user_id)
-    u       = resp["user"]
-    return {
-        "user_id":      u["id"],
-        "name":         u.get("name", ""),
-        "display_name": u.get("profile", {}).get("display_name", ""),
-        "real_name":    u.get("real_name", ""),
-        "email":        u.get("profile", {}).get("email", ""),
-        "phone":        u.get("profile", {}).get("phone", ""),
-        "title":        u.get("profile", {}).get("title", ""),
-        "timezone":     u.get("tz", ""),
-        "is_admin":     u.get("is_admin", False),
-        "is_bot":       u.get("is_bot", False),
-        "status":       u.get("profile", {}).get("status_text", ""),
-        "status_emoji": u.get("profile", {}).get("status_emoji", ""),
-        "dnd_enabled":  False,
-    }
- 
- 
-@mcp.tool()
-def slack_get_user_dnd(user: str) -> dict:
-    """Check if a user has Do Not Disturb enabled."""
-    client  = get_slack()
-    user_id = _user_id(client, user)
-    resp    = client.dnd_info(user=user_id)
-    return {
-        "user":        user,
-        "dnd_enabled": resp.get("dnd_enabled", False),
-        "next_dnd_start": resp.get("next_dnd_start_ts", ""),
-        "next_dnd_end":   resp.get("next_dnd_end_ts", ""),
-        "snooze_enabled": resp.get("snooze_enabled", False),
-    }
- 
- 
-# ── FILES ─────────────────────────────────────────────────────────────────────
- 
-@mcp.tool()
-def slack_upload_file(
-    channel: str,
-    file_path: str,
-    title: str = "",
-    message: str = "",
-) -> dict:
-    """
-    Upload a file to a Slack channel.
-    file_path: local path to the file e.g. 'C:\\reports\\q3.pdf'
-    """
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    with open(file_path, "rb") as f:
-        resp = client.files_upload_v2(
-            channel=ch_id,
-            file=f,
-            filename=os.path.basename(file_path),
-            title=title or os.path.basename(file_path),
-            initial_comment=message,
-        )
-    return {
-        "uploaded":  True,
-        "channel":   channel,
-        "file_id":   resp.get("file", {}).get("id", ""),
-        "file_name": os.path.basename(file_path),
-        "title":     title,
-    }
- 
- 
-@mcp.tool()
-def slack_list_files(channel: str = None, count: int = 20) -> list:
-    """
-    List files shared in the workspace or in a specific channel.
-    channel: optional — filter by channel name or ID.
-    """
-    client = get_slack()
-    kwargs = {"count": count}
-    if channel:
-        kwargs["channel"] = _channel_id(client, channel)
-    resp = client.files_list(**kwargs)
-    return [
-        {
-            "file_id":   f["id"],
-            "name":      f.get("name", ""),
-            "title":     f.get("title", ""),
-            "filetype":  f.get("filetype", ""),
-            "size":      f.get("size", 0),
-            "user":      f.get("username", ""),
-            "created":   f.get("created", ""),
-            "url":       f.get("permalink", ""),
-        }
-        for f in resp.get("files", [])
-    ]
- 
- 
-@mcp.tool()
-def slack_delete_file(file_id: str) -> dict:
-    """Delete a file from Slack by its file ID."""
-    get_slack().files_delete(file=file_id)
-    return {"deleted": True, "file_id": file_id}
- 
- 
-# ── PINS & BOOKMARKS ──────────────────────────────────────────────────────────
- 
-@mcp.tool()
-def slack_pin_message(channel: str, message_ts: str) -> dict:
-    """Pin a message in a channel."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    client.pins_add(channel=ch_id, timestamp=message_ts)
-    return {"pinned": True, "channel": channel, "message_ts": message_ts}
- 
- 
-@mcp.tool()
-def slack_unpin_message(channel: str, message_ts: str) -> dict:
-    """Unpin a message from a channel."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    client.pins_remove(channel=ch_id, timestamp=message_ts)
-    return {"unpinned": True, "channel": channel, "message_ts": message_ts}
- 
- 
-@mcp.tool()
-def slack_list_pins(channel: str) -> list:
-    """List all pinned messages in a channel."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    resp   = client.pins_list(channel=ch_id)
-    return [
-        {
-            "ts":   item.get("message", {}).get("ts", ""),
-            "user": item.get("message", {}).get("user", ""),
-            "text": item.get("message", {}).get("text", ""),
-        }
-        for item in resp.get("items", [])
-    ]
- 
- 
-@mcp.tool()
-def slack_add_bookmark(
-    channel: str,
-    title: str,
-    url: str,
-    emoji: str = "",
-) -> dict:
-    """Add a bookmark to a channel."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    resp   = client.bookmarks_add(
-        channel_id=ch_id,
-        title=title,
-        type="link",
-        link=url,
-        emoji=emoji or None,
-    )
-    return {
-        "added":       True,
-        "channel":     channel,
-        "bookmark_id": resp.get("bookmark", {}).get("id", ""),
-        "title":       title,
-        "url":         url,
-    }
- 
- 
-@mcp.tool()
-def slack_list_bookmarks(channel: str) -> list:
-    """List all bookmarks in a channel."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    resp   = client.bookmarks_list(channel_id=ch_id)
-    return [
-        {
-            "bookmark_id": b["id"],
-            "title":       b.get("title", ""),
-            "url":         b.get("link", ""),
-            "emoji":       b.get("emoji", ""),
-        }
-        for b in resp.get("bookmarks", [])
-    ]
- 
- 
-@mcp.tool()
-def slack_remove_bookmark(channel: str, bookmark_id: str) -> dict:
-    """Remove a bookmark from a channel."""
-    client = get_slack()
-    ch_id  = _channel_id(client, channel)
-    client.bookmarks_remove(channel_id=ch_id, bookmark_id=bookmark_id)
-    return {"removed": True, "channel": channel, "bookmark_id": bookmark_id}
-
-
-
-# ══════════════════════════════════════════════════════════════════════════════
- 
-# ══════════════════════════════════════════════════════════════════════════════
-# INTERNET BROWSING — Tavily
-# ══════════════════════════════════════════════════════════════════════════════
-# Setup:
-#   1. pip install tavily-python
-#   2. Get API key from https://app.tavily.com
-#   3. Add to .env: TAVILY_API_KEY=tvly-...
-# ══════════════════════════════════════════════════════════════════════════════
- 
-def get_tavily():
-    """Return a Tavily client using the API key from .env."""
-    try:
-        from dotenv import load_dotenv
-        load_dotenv()
-    except ImportError:
-        pass
-    from tavily import TavilyClient
-    key = os.environ.get("TAVILY_API_KEY", "")
+    from google import genai
+    key = os.environ.get("GOOGLE_API_KEY", "")
     if not key:
-        raise ValueError(
-            "TAVILY_API_KEY not set. "
-            "Get your key at https://app.tavily.com and add it to .env"
-        )
-    return TavilyClient(api_key=key)
+        raise ValueError("GOOGLE_API_KEY not set in .env")
+    return genai.Client(api_key=key)
  
- 
-# ── WEB SEARCH ────────────────────────────────────────────────────────────────
  
 @mcp.tool()
-def web_search(query: str, max_results: int = 5, include_answer: bool = True) -> dict:
+def nanobana_generate_image(
+    prompt: str,
+    output_file: str = None,
+) -> dict:
     """
-    Search the web for any topic or question.
-    Returns an AI-generated answer plus source links with content snippets.
-    query: what to search e.g. 'best Python frameworks 2025'
-    max_results: number of sources to return (1-10)
-    include_answer: if True, returns a direct AI answer on top of sources
+    Generate an image using Nano Banana (Gemini 2.0 Flash) — free tier available.
+    Uses Gemini's native multimodal image generation.
+    prompt: describe the image you want e.g. 'a futuristic city at sunset, cinematic'
+    output_file: optional filename e.g. 'my_image.png' — saved to generated_images/
     """
-    client = get_tavily()
-    resp   = client.search(
-        query=query,
-        max_results=max_results,
-        include_answer=include_answer,
-        include_raw_content=False,
+    from google import genai
+    from google.genai import types
+ 
+    client   = get_gemini_client()
+    response = client.models.generate_content(
+        model="gemini-2.0-flash-exp",
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            response_modalities=["Text", "Image"]
+        ),
     )
+ 
+    saved_files = []
+    description = ""
+ 
+    for part in response.candidates[0].content.parts:
+        if part.text:
+            description = part.text
+        elif part.inline_data:
+            ext      = part.inline_data.mime_type.split("/")[-1]
+            filename = output_file or f"{uuid.uuid4().hex}.{ext}"
+            filepath = f"{IMG_OUTPUT_DIR}/{filename}"
+            _ensure_img_dir()
+            Path(filepath).write_bytes(part.inline_data.data)
+            saved_files.append(filepath)
+ 
     return {
-        "query":        query,
-        "answer":       resp.get("answer", ""),
-        "sources": [
-            {
-                "title":   r.get("title", ""),
-                "url":     r.get("url", ""),
-                "snippet": r.get("content", ""),
-                "score":   round(r.get("score", 0), 3),
-            }
-            for r in resp.get("results", [])
-        ],
-        "result_count": len(resp.get("results", [])),
+        "platform":    "Nano Banana (Gemini 2.0 Flash)",
+        "prompt":      prompt,
+        "files":       saved_files,
+        "description": description,
+        "count":       len(saved_files),
     }
  
  
 @mcp.tool()
-def web_search_detailed(query: str, max_results: int = 5) -> dict:
+def nanobana_generate_imagen(
+    prompt: str,
+    number_of_images: int = 1,
+    aspect_ratio: str = "1:1",
+    negative_prompt: str = "",
+) -> dict:
     """
-    Deep web search that returns full page content from each result (not just snippets).
-    Best for research tasks where you need complete information from sources.
-    query: e.g. 'how to structure a SaaS pricing page'
+    Generate high-quality images using Google Imagen 3 via Nano Banana.
+    Higher quality than gemini-2.0-flash but costs ~$0.03/image (no free tier).
+    prompt: describe the image e.g. 'portrait of a CEO in a modern office, professional'
+    number_of_images: 1-4
+    aspect_ratio: '1:1', '16:9', '9:16', '4:3', '3:4'
+    negative_prompt: what to exclude e.g. 'blurry, low quality, text'
     """
-    client = get_tavily()
-    resp   = client.search(
-        query=query,
-        max_results=max_results,
-        include_answer=True,
-        include_raw_content=True,
-        search_depth="advanced",
+    from google import genai
+    from google.genai import types
+ 
+    client   = get_gemini_client()
+    config   = types.GenerateImagesConfig(
+        number_of_images=min(number_of_images, 4),
+        aspect_ratio=aspect_ratio,
+        output_mime_type="image/jpeg",
     )
+    if negative_prompt:
+        config.negative_prompt = negative_prompt
+ 
+    response = client.models.generate_images(
+        model="imagen-3.0-generate-002",
+        prompt=prompt,
+        config=config,
+    )
+ 
+    saved_files = []
+    for img in response.generated_images:
+        filepath = _save_image_bytes(img.image.image_bytes, "jpg")
+        saved_files.append(filepath)
+ 
     return {
-        "query":  query,
-        "answer": resp.get("answer", ""),
-        "sources": [
-            {
-                "title":        r.get("title", ""),
-                "url":          r.get("url", ""),
-                "snippet":      r.get("content", ""),
-                "full_content": (r.get("raw_content") or "")[:3000],
-                "score":        round(r.get("score", 0), 3),
-            }
-            for r in resp.get("results", [])
-        ],
-        "result_count": len(resp.get("results", [])),
+        "platform":    "Nano Banana (Imagen 3)",
+        "prompt":      prompt,
+        "aspect_ratio": aspect_ratio,
+        "files":       saved_files,
+        "count":       len(saved_files),
     }
  
  
-# ── NEWS SEARCH ───────────────────────────────────────────────────────────────
- 
 @mcp.tool()
-def web_search_news(query: str, max_results: int = 5, days: int = 7) -> dict:
+def nanobana_edit_image(
+    image_path: str,
+    instruction: str,
+) -> dict:
     """
-    Search for recent news articles on a topic.
-    query: topic to search e.g. 'AI startups Pakistan'
-    max_results: number of articles to return
-    days: only return news from the last N days (default 7)
+    Edit an existing image using Nano Banana (Gemini 2.0 Flash).
+    image_path: path to the source image file e.g. 'generated_images/abc.png'
+    instruction: what to change e.g. 'replace the background with a beach sunset'
     """
-    client = get_tavily()
-    resp   = client.search(
-        query=query,
-        max_results=max_results,
-        include_answer=True,
-        topic="news",
-        days=days,
-    )
-    return {
-        "query":         query,
-        "answer":        resp.get("answer", ""),
-        "articles": [
-            {
-                "title":     r.get("title", ""),
-                "url":       r.get("url", ""),
-                "summary":   r.get("content", ""),
-                "published": r.get("published_date", ""),
-                "score":     round(r.get("score", 0), 3),
-            }
-            for r in resp.get("results", [])
+    from google import genai
+    from google.genai import types
+ 
+    client    = get_gemini_client()
+    img_bytes = Path(image_path).read_bytes()
+    ext       = Path(image_path).suffix.lstrip(".")
+    mime      = f"image/{ext}" if ext in ("png", "jpg", "jpeg", "webp") else "image/png"
+ 
+    response = client.models.generate_content(
+        model="gemini-2.0-flash-exp",
+        contents=[
+            instruction,
+            types.Part.from_bytes(data=img_bytes, mime_type=mime),
         ],
-        "article_count": len(resp.get("results", [])),
-        "days_searched": days,
+        config=types.GenerateContentConfig(
+            response_modalities=["Text", "Image"]
+        ),
+    )
+ 
+    saved_files = []
+    description = ""
+    for part in response.candidates[0].content.parts:
+        if part.text:
+            description = part.text
+        elif part.inline_data:
+            ext2     = part.inline_data.mime_type.split("/")[-1]
+            filepath = _save_image_bytes(part.inline_data.data, ext2)
+            saved_files.append(filepath)
+ 
+    return {
+        "platform":    "Nano Banana (Gemini 2.0 Flash Edit)",
+        "source":      image_path,
+        "instruction": instruction,
+        "files":       saved_files,
+        "description": description,
+        "count":       len(saved_files),
     }
  
  
-# ── EXTRACT URL CONTENT ───────────────────────────────────────────────────────
+# ── OPENAI DALL-E 3 ───────────────────────────────────────────────────────────
+ 
+def get_openai_client():
+    try:
+        from dotenv import load_dotenv
+        load_dotenv()
+    except ImportError:
+        pass
+    from openai import OpenAI
+    key = os.environ.get("OPENAI_API_KEY", "")
+    if not key:
+        raise ValueError("OPENAI_API_KEY not set in .env")
+    return OpenAI(api_key=key)
+ 
  
 @mcp.tool()
-def web_extract_url(url: str) -> dict:
+def openai_generate_image(
+    prompt: str,
+    size: str = "1024x1024",
+    quality: str = "standard",
+    style: str = "vivid",
+    n: int = 1,
+) -> dict:
     """
-    Extract the full readable content from a specific URL.
-    Useful for reading articles, blog posts, documentation, or any webpage.
-    url: full URL e.g. 'https://example.com/article'
+    Generate an image using OpenAI DALL-E 3.
+    prompt: describe the image e.g. 'a minimalist logo for a tech startup, flat design'
+    size: '1024x1024', '1792x1024' (landscape), '1024x1792' (portrait)
+    quality: 'standard' (faster, cheaper) or 'hd' (more detail, costs more)
+    style: 'vivid' (hyper-real, dramatic) or 'natural' (more realistic, subtle)
+    n: number of images — DALL-E 3 only supports n=1
     """
-    client  = get_tavily()
-    resp    = client.extract(urls=[url])
-    results = resp.get("results", [])
-    if not results:
-        failed = resp.get("failed_results", [])
-        return {
-            "url":     url,
-            "success": False,
-            "error":   failed[0].get("error", "No content returned") if failed else "Unknown error",
+    import urllib.request
+ 
+    client   = get_openai_client()
+    response = client.images.generate(
+        model="dall-e-3",
+        prompt=prompt,
+        size=size,
+        quality=quality,
+        style=style,
+        n=1,
+        response_format="b64_json",
+    )
+ 
+    saved_files = []
+    revised_prompts = []
+ 
+    for img in response.data:
+        revised_prompts.append(img.revised_prompt or prompt)
+        if img.b64_json:
+            data     = base64.b64decode(img.b64_json)
+            filepath = _save_image_bytes(data, "png")
+            saved_files.append(filepath)
+ 
+    return {
+        "platform":        "OpenAI DALL-E 3",
+        "prompt":          prompt,
+        "revised_prompts": revised_prompts,
+        "size":            size,
+        "quality":         quality,
+        "style":           style,
+        "files":           saved_files,
+        "count":           len(saved_files),
+    }
+ 
+ 
+@mcp.tool()
+def openai_edit_image(
+    image_path: str,
+    prompt: str,
+    mask_path: str = None,
+    size: str = "1024x1024",
+) -> dict:
+    """
+    Edit an image using OpenAI DALL-E 2 inpainting.
+    image_path: path to PNG image (must be square, max 4MB)
+    prompt: describe what you want in the edited area
+    mask_path: optional PNG with transparent areas showing where to edit
+    size: '256x256', '512x512', or '1024x1024'
+    """
+    client = get_openai_client()
+ 
+    with open(image_path, "rb") as img_f:
+        kwargs = {
+            "image":  img_f,
+            "prompt": prompt,
+            "size":   size,
+            "response_format": "b64_json",
+            "n": 1,
         }
-    r       = results[0]
-    content = r.get("raw_content", "")
-    return {
-        "url":            url,
-        "success":        True,
-        "title":          r.get("title", ""),
-        "content":        content[:8000],
-        "content_length": len(content),
-        "truncated":      len(content) > 8000,
-    }
- 
- 
-@mcp.tool()
-def web_extract_multiple_urls(urls: list) -> list:
-    """
-    Extract readable content from multiple URLs at once (max 5).
-    urls: list of full URLs e.g. ['https://site1.com', 'https://site2.com']
-    """
-    client      = get_tavily()
-    urls        = urls[:5]
-    resp        = client.extract(urls=urls)
-    success_map = {r["url"]: r for r in resp.get("results", [])}
-    failed_map  = {r["url"]: r for r in resp.get("failed_results", [])}
-    output      = []
-    for url in urls:
-        if url in success_map:
-            r       = success_map[url]
-            content = r.get("raw_content", "")
-            output.append({
-                "url":       url,
-                "success":   True,
-                "title":     r.get("title", ""),
-                "content":   content[:5000],
-                "truncated": len(content) > 5000,
-            })
+        if mask_path:
+            with open(mask_path, "rb") as mask_f:
+                kwargs["mask"] = mask_f
+                response = client.images.edit(**kwargs)
         else:
-            output.append({
-                "url":     url,
-                "success": False,
-                "error":   failed_map.get(url, {}).get("error", "Failed to extract"),
-            })
-    return output
+            response = client.images.edit(**kwargs)
  
+    saved_files = []
+    for img in response.data:
+        if img.b64_json:
+            data     = base64.b64decode(img.b64_json)
+            filepath = _save_image_bytes(data, "png")
+            saved_files.append(filepath)
  
-# ── RESEARCH ──────────────────────────────────────────────────────────────────
+    return {
+        "platform": "OpenAI DALL-E 2 Edit",
+        "source":   image_path,
+        "prompt":   prompt,
+        "size":     size,
+        "files":    saved_files,
+        "count":    len(saved_files),
+    }
+ 
  
 @mcp.tool()
-def web_research_topic(topic: str, max_sources: int = 5) -> dict:
+def openai_variate_image(
+    image_path: str,
+    n: int = 2,
+    size: str = "1024x1024",
+) -> dict:
     """
-    Research a topic in depth — searches the web, reads top sources,
-    and returns a comprehensive summary with citations.
-    Best for: market research, competitor analysis, learning about a subject.
-    topic: e.g. 'SaaS pricing strategies for startups 2025'
-    max_sources: how many sources to pull from (3-7 recommended)
+    Generate variations of an existing image using OpenAI DALL-E 2.
+    image_path: path to a square PNG image (max 4MB)
+    n: number of variations to generate (1-4)
+    size: '256x256', '512x512', or '1024x1024'
     """
-    client = get_tavily()
-    resp   = client.search(
-        query=topic,
-        max_results=max_sources,
-        include_answer=True,
-        include_raw_content=True,
-        search_depth="advanced",
-    )
-    sources      = []
-    full_content = ""
-    for i, r in enumerate(resp.get("results", []), 1):
-        content = (r.get("raw_content") or r.get("content", ""))[:2000]
-        full_content += f"\n\nSource {i} — {r.get('title', '')}:\n{content}"
-        sources.append({
-            "index":   i,
-            "title":   r.get("title", ""),
-            "url":     r.get("url", ""),
-            "snippet": r.get("content", ""),
-        })
+    client = get_openai_client()
+    with open(image_path, "rb") as img_f:
+        response = client.images.create_variation(
+            image=img_f,
+            n=min(n, 4),
+            size=size,
+            response_format="b64_json",
+        )
+ 
+    saved_files = []
+    for img in response.data:
+        if img.b64_json:
+            data     = base64.b64decode(img.b64_json)
+            filepath = _save_image_bytes(data, "png")
+            saved_files.append(filepath)
+ 
     return {
-        "topic":        topic,
-        "summary":      resp.get("answer", ""),
-        "sources":      sources,
-        "source_count": len(sources),
-        "full_content": full_content.strip(),
+        "platform": "OpenAI DALL-E 2 Variations",
+        "source":   image_path,
+        "files":    saved_files,
+        "count":    len(saved_files),
     }
+ 
+ 
+@mcp.tool()
+def image_list_generated(platform: str = "all") -> list:
+    """
+    List all previously generated images saved locally.
+    platform: 'all' to show everything, or filter by name in filename.
+    """
+    _ensure_img_dir()
+    files = sorted(Path(IMG_OUTPUT_DIR).glob("*.*"), key=lambda f: f.stat().st_mtime, reverse=True)
+    return [
+        {
+            "filename": f.name,
+            "path":     str(f),
+            "size_kb":  round(f.stat().st_size / 1024, 1),
+            "modified": f.stat().st_mtime,
+        }
+        for f in files
+        if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
+    ]
+ 
 # ══════════════════════════════════════════════════════════════════════════════
 # ENTRY POINT
 # ══════════════════════════════════════════════════════════════════════════════
