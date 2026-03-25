@@ -5259,17 +5259,46 @@ mcp = FastMCP(
 # ══════════════════════════════════════════════════════════════════════════════
 
 def get_dropbox():
-    """Return a Dropbox client using the access token from .env."""
+    """
+    Return a Dropbox client.
+    Supports both:
+      - Long-lived token (DROPBOX_ACCESS_TOKEN) — generated token from app console
+      - Offline refresh token (DROPBOX_REFRESH_TOKEN + DROPBOX_APP_KEY + DROPBOX_APP_SECRET)
+    Prefer refresh token approach for production — never expires.
+    """
+    # Reload .env from file system in case it wasn't loaded at startup
     try:
-        from dotenv import load_dotenv
-        load_dotenv()
+        from dotenv import load_dotenv, find_dotenv
+        env_file = find_dotenv(usecwd=True)
+        if env_file:
+            load_dotenv(env_file, override=True)
     except ImportError:
         pass
+
     import dropbox
-    token = os.environ.get("DROPBOX_ACCESS_TOKEN", "")
-    if not token:
-        raise ValueError("DROPBOX_ACCESS_TOKEN not set in .env")
-    return dropbox.Dropbox(token)
+
+    refresh_token = os.environ.get("DROPBOX_REFRESH_TOKEN", "")
+    app_key       = os.environ.get("DROPBOX_APP_KEY", "")
+    app_secret    = os.environ.get("DROPBOX_APP_SECRET", "")
+    access_token  = os.environ.get("DROPBOX_ACCESS_TOKEN", "")
+
+    if not access_token and not refresh_token:
+        raise ValueError(
+            f"DROPBOX_ACCESS_TOKEN not found in environment. "
+            f"env file found: {find_dotenv(usecwd=True) or 'NOT FOUND'}. "
+            f"Make sure .env is in your project folder with: DROPBOX_ACCESS_TOKEN=sl.u...."
+        )
+
+    if refresh_token and app_key and app_secret:
+        return dropbox.Dropbox(
+            oauth2_refresh_token=refresh_token,
+            app_key=app_key,
+            app_secret=app_secret,
+        )
+    elif access_token:
+        return dropbox.Dropbox(access_token)
+    else:
+        raise ValueError("No valid Dropbox credentials found in .env")
 
 
 def _dbx_path(path: str) -> str:
@@ -5293,6 +5322,99 @@ def _fmt_entry(entry) -> dict:
         base["rev"]       = entry.rev
         base["id"]        = entry.id
     return base
+
+
+# ── AUTH HELPER ──────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def dropbox_refresh_auth() -> dict:
+    """
+    Generate a long-lived Dropbox refresh token that never expires.
+    Run this once when your access token expires.
+    Requires DROPBOX_APP_KEY and DROPBOX_APP_SECRET in .env.
+    Follow the printed instructions to complete OAuth flow.
+    """
+    try:
+        from dotenv import load_dotenv, find_dotenv
+        load_dotenv(find_dotenv(usecwd=True), override=True)
+    except ImportError:
+        pass
+    import dropbox
+    from dropbox import DropboxOAuth2FlowNoRedirect
+
+    app_key    = os.environ.get("DROPBOX_APP_KEY", "")
+    app_secret = os.environ.get("DROPBOX_APP_SECRET", "")
+
+    if not app_key or not app_secret:
+        return {
+            "error": (
+                "DROPBOX_APP_KEY and DROPBOX_APP_SECRET not set in .env.\n"
+                "Get them from https://www.dropbox.com/developers/apps → your app → Settings tab."
+            )
+        }
+
+    auth_flow = DropboxOAuth2FlowNoRedirect(
+        app_key,
+        app_secret,
+        token_access_type="offline",
+    )
+    auth_url = auth_flow.start()
+
+    return {
+        "action_required": True,
+        "instructions": [
+            f"1. Open this URL in your browser: {auth_url}",
+            "2. Click 'Allow' to authorize",
+            "3. Copy the authorization code shown",
+            "4. Run dropbox_complete_auth with that code",
+        ],
+        "auth_url": auth_url,
+        "next_step": "Call dropbox_complete_auth(auth_code='paste-code-here')",
+    }
+
+
+@mcp.tool()
+def dropbox_complete_auth(auth_code: str) -> dict:
+    """
+    Complete Dropbox OAuth flow and save refresh token.
+    auth_code: the code you got from the Dropbox authorization page.
+    After this succeeds, add DROPBOX_REFRESH_TOKEN to your .env file.
+    """
+    try:
+        from dotenv import load_dotenv, find_dotenv
+        load_dotenv(find_dotenv(usecwd=True), override=True)
+    except ImportError:
+        pass
+    from dropbox import DropboxOAuth2FlowNoRedirect
+
+    app_key    = os.environ.get("DROPBOX_APP_KEY", "")
+    app_secret = os.environ.get("DROPBOX_APP_SECRET", "")
+
+    if not app_key or not app_secret:
+        return {"error": "DROPBOX_APP_KEY and DROPBOX_APP_SECRET not set in .env"}
+
+    auth_flow = DropboxOAuth2FlowNoRedirect(
+        app_key,
+        app_secret,
+        token_access_type="offline",
+    )
+    try:
+        oauth_result = auth_flow.finish(auth_code.strip())
+    except Exception as e:
+        return {"error": f"Auth failed: {e}"}
+
+    return {
+        "success":       True,
+        "refresh_token": oauth_result.refresh_token,
+        "account_id":    oauth_result.account_id,
+        "instructions":  [
+            "Add this to your .env file:",
+            f"DROPBOX_REFRESH_TOKEN={oauth_result.refresh_token}",
+            f"DROPBOX_APP_KEY={app_key}",
+            f"DROPBOX_APP_SECRET={app_secret}",
+            "Then restart client.py — your token will never expire again.",
+        ],
+    }
 
 
 # ── ACCOUNT ───────────────────────────────────────────────────────────────────
@@ -5785,7 +5907,6 @@ def dropbox_restore_file_version(file_path: str, rev: str) -> dict:
         "rev":      meta.rev,
         "modified": str(meta.server_modified),
     }
- 
 # ══════════════════════════════════════════════════════════════════════════════
 # ENTRY POINT
 # ══════════════════════════════════════════════════════════════════════════════

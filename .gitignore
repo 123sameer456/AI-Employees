@@ -5,7 +5,7 @@ __pycache__/
 *.pyc
 .DS_Store
 *.log
-# IDE specific files
 .vscode/
 .idea/
 *.sqlite3
+tokens/
