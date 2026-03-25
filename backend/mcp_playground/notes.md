@@ -1,8 +1,9 @@
 
-Not Working but present:
+Not Working but present/TBA:
 1- Google Calendar
 2- Linkedin Page
 3- Meta Marketing
+4- Dropbox
 
 Working and present (need to be make Production ready)
 1- Google Docs
@@ -19,4 +20,4 @@ Working and present (need to be make Production ready)
 12- Slack
 13- Internet Browsing
 14- Image Generation ( Dall-e, Nano Banana)
-15- Dropbox (working)
+15-  
