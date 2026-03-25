@@ -126,6 +126,7 @@ async def main():
         print("  ✓ Google Meet     (meet_* tools)")
         print("  ✓ Slack           (slack_* tools)")
         print("  ✓ Web Browsing    (web_* tools — Tavily)")
+        print("  ✓ Dropbox         (dropbox_* tools)")
         print("  ✓ Image Gen       (nanobana_* + openai_* tools)")
         print("  ✓ LinkedIn        (linkedin_* tools)")
         print("  ✓ Threads         (threads_* tools)")

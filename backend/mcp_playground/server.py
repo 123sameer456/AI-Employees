@@ -4903,350 +4903,888 @@ mcp = FastMCP(
 #   .env: GOOGLE_API_KEY=AIza...   OPENAI_API_KEY=sk-...
 # ══════════════════════════════════════════════════════════════════════════════
  
-import base64
-import uuid
-from pathlib import Path
+# import base64
+# import uuid
+# from pathlib import Path
  
-IMG_OUTPUT_DIR = "generated_images"
- 
- 
-def _ensure_img_dir():
-    Path(IMG_OUTPUT_DIR).mkdir(exist_ok=True)
+# IMG_OUTPUT_DIR = "generated_images"
  
  
-def _save_image_bytes(data: bytes, ext: str = "png") -> str:
-    """Save raw image bytes to disk, return the file path."""
-    _ensure_img_dir()
-    filename = f"{IMG_OUTPUT_DIR}/{uuid.uuid4().hex}.{ext}"
-    Path(filename).write_bytes(data)
-    return filename
+# def _ensure_img_dir():
+#     Path(IMG_OUTPUT_DIR).mkdir(exist_ok=True)
  
  
-# ── NANO BANANA (Gemini Image Generation) ────────────────────────────────────
+# def _save_image_bytes(data: bytes, ext: str = "png") -> str:
+#     """Save raw image bytes to disk, return the file path."""
+#     _ensure_img_dir()
+#     filename = f"{IMG_OUTPUT_DIR}/{uuid.uuid4().hex}.{ext}"
+#     Path(filename).write_bytes(data)
+#     return filename
  
-def get_gemini_client():
+ 
+# # ── NANO BANANA (Gemini Image Generation) ────────────────────────────────────
+ 
+# def get_gemini_client():
+#     try:
+#         from dotenv import load_dotenv
+#         load_dotenv()
+#     except ImportError:
+#         pass
+#     from google import genai
+#     key = os.environ.get("GOOGLE_API_KEY", "")
+#     if not key:
+#         raise ValueError("GOOGLE_API_KEY not set in .env")
+#     return genai.Client(api_key=key)
+ 
+ 
+# @mcp.tool()
+# def nanobana_generate_image(
+#     prompt: str,
+#     output_file: str = None,
+# ) -> dict:
+#     """
+#     Generate an image using Nano Banana (Gemini 2.0 Flash) — free tier available.
+#     Uses Gemini's native multimodal image generation.
+#     prompt: describe the image you want e.g. 'a futuristic city at sunset, cinematic'
+#     output_file: optional filename e.g. 'my_image.png' — saved to generated_images/
+#     """
+#     from google import genai
+#     from google.genai import types
+ 
+#     client   = get_gemini_client()
+#     response = client.models.generate_content(
+#         model="gemini-2.0-flash-exp",
+#         contents=prompt,
+#         config=types.GenerateContentConfig(
+#             response_modalities=["Text", "Image"]
+#         ),
+#     )
+ 
+#     saved_files = []
+#     description = ""
+ 
+#     for part in response.candidates[0].content.parts:
+#         if part.text:
+#             description = part.text
+#         elif part.inline_data:
+#             ext      = part.inline_data.mime_type.split("/")[-1]
+#             filename = output_file or f"{uuid.uuid4().hex}.{ext}"
+#             filepath = f"{IMG_OUTPUT_DIR}/{filename}"
+#             _ensure_img_dir()
+#             Path(filepath).write_bytes(part.inline_data.data)
+#             saved_files.append(filepath)
+ 
+#     return {
+#         "platform":    "Nano Banana (Gemini 2.0 Flash)",
+#         "prompt":      prompt,
+#         "files":       saved_files,
+#         "description": description,
+#         "count":       len(saved_files),
+#     }
+ 
+ 
+# @mcp.tool()
+# def nanobana_generate_imagen(
+#     prompt: str,
+#     number_of_images: int = 1,
+#     aspect_ratio: str = "1:1",
+#     negative_prompt: str = "",
+# ) -> dict:
+#     """
+#     Generate high-quality images using Google Imagen 3 via Nano Banana.
+#     Higher quality than gemini-2.0-flash but costs ~$0.03/image (no free tier).
+#     prompt: describe the image e.g. 'portrait of a CEO in a modern office, professional'
+#     number_of_images: 1-4
+#     aspect_ratio: '1:1', '16:9', '9:16', '4:3', '3:4'
+#     negative_prompt: what to exclude e.g. 'blurry, low quality, text'
+#     """
+#     from google import genai
+#     from google.genai import types
+ 
+#     client   = get_gemini_client()
+#     config   = types.GenerateImagesConfig(
+#         number_of_images=min(number_of_images, 4),
+#         aspect_ratio=aspect_ratio,
+#         output_mime_type="image/jpeg",
+#     )
+#     if negative_prompt:
+#         config.negative_prompt = negative_prompt
+ 
+#     response = client.models.generate_images(
+#         model="imagen-3.0-generate-002",
+#         prompt=prompt,
+#         config=config,
+#     )
+ 
+#     saved_files = []
+#     for img in response.generated_images:
+#         filepath = _save_image_bytes(img.image.image_bytes, "jpg")
+#         saved_files.append(filepath)
+ 
+#     return {
+#         "platform":    "Nano Banana (Imagen 3)",
+#         "prompt":      prompt,
+#         "aspect_ratio": aspect_ratio,
+#         "files":       saved_files,
+#         "count":       len(saved_files),
+#     }
+ 
+ 
+# @mcp.tool()
+# def nanobana_edit_image(
+#     image_path: str,
+#     instruction: str,
+# ) -> dict:
+#     """
+#     Edit an existing image using Nano Banana (Gemini 2.0 Flash).
+#     image_path: path to the source image file e.g. 'generated_images/abc.png'
+#     instruction: what to change e.g. 'replace the background with a beach sunset'
+#     """
+#     from google import genai
+#     from google.genai import types
+ 
+#     client    = get_gemini_client()
+#     img_bytes = Path(image_path).read_bytes()
+#     ext       = Path(image_path).suffix.lstrip(".")
+#     mime      = f"image/{ext}" if ext in ("png", "jpg", "jpeg", "webp") else "image/png"
+ 
+#     response = client.models.generate_content(
+#         model="gemini-2.0-flash-exp",
+#         contents=[
+#             instruction,
+#             types.Part.from_bytes(data=img_bytes, mime_type=mime),
+#         ],
+#         config=types.GenerateContentConfig(
+#             response_modalities=["Text", "Image"]
+#         ),
+#     )
+ 
+#     saved_files = []
+#     description = ""
+#     for part in response.candidates[0].content.parts:
+#         if part.text:
+#             description = part.text
+#         elif part.inline_data:
+#             ext2     = part.inline_data.mime_type.split("/")[-1]
+#             filepath = _save_image_bytes(part.inline_data.data, ext2)
+#             saved_files.append(filepath)
+ 
+#     return {
+#         "platform":    "Nano Banana (Gemini 2.0 Flash Edit)",
+#         "source":      image_path,
+#         "instruction": instruction,
+#         "files":       saved_files,
+#         "description": description,
+#         "count":       len(saved_files),
+#     }
+ 
+ 
+# # ── OPENAI DALL-E 3 ───────────────────────────────────────────────────────────
+ 
+# def get_openai_client():
+#     try:
+#         from dotenv import load_dotenv
+#         load_dotenv()
+#     except ImportError:
+#         pass
+#     from openai import OpenAI
+#     key = os.environ.get("OPENAI_API_KEY", "")
+#     if not key:
+#         raise ValueError("OPENAI_API_KEY not set in .env")
+#     return OpenAI(api_key=key)
+ 
+ 
+# @mcp.tool()
+# def openai_generate_image(
+#     prompt: str,
+#     size: str = "1024x1024",
+#     quality: str = "standard",
+#     style: str = "vivid",
+#     n: int = 1,
+# ) -> dict:
+#     """
+#     Generate an image using OpenAI DALL-E 3.
+#     prompt: describe the image e.g. 'a minimalist logo for a tech startup, flat design'
+#     size: '1024x1024', '1792x1024' (landscape), '1024x1792' (portrait)
+#     quality: 'standard' (faster, cheaper) or 'hd' (more detail, costs more)
+#     style: 'vivid' (hyper-real, dramatic) or 'natural' (more realistic, subtle)
+#     n: number of images — DALL-E 3 only supports n=1
+#     """
+#     import urllib.request
+ 
+#     client   = get_openai_client()
+#     response = client.images.generate(
+#         model="dall-e-3",
+#         prompt=prompt,
+#         size=size,
+#         quality=quality,
+#         style=style,
+#         n=1,
+#         response_format="b64_json",
+#     )
+ 
+#     saved_files = []
+#     revised_prompts = []
+ 
+#     for img in response.data:
+#         revised_prompts.append(img.revised_prompt or prompt)
+#         if img.b64_json:
+#             data     = base64.b64decode(img.b64_json)
+#             filepath = _save_image_bytes(data, "png")
+#             saved_files.append(filepath)
+ 
+#     return {
+#         "platform":        "OpenAI DALL-E 3",
+#         "prompt":          prompt,
+#         "revised_prompts": revised_prompts,
+#         "size":            size,
+#         "quality":         quality,
+#         "style":           style,
+#         "files":           saved_files,
+#         "count":           len(saved_files),
+#     }
+ 
+ 
+# @mcp.tool()
+# def openai_edit_image(
+#     image_path: str,
+#     prompt: str,
+#     mask_path: str = None,
+#     size: str = "1024x1024",
+# ) -> dict:
+#     """
+#     Edit an image using OpenAI DALL-E 2 inpainting.
+#     image_path: path to PNG image (must be square, max 4MB)
+#     prompt: describe what you want in the edited area
+#     mask_path: optional PNG with transparent areas showing where to edit
+#     size: '256x256', '512x512', or '1024x1024'
+#     """
+#     client = get_openai_client()
+ 
+#     with open(image_path, "rb") as img_f:
+#         kwargs = {
+#             "image":  img_f,
+#             "prompt": prompt,
+#             "size":   size,
+#             "response_format": "b64_json",
+#             "n": 1,
+#         }
+#         if mask_path:
+#             with open(mask_path, "rb") as mask_f:
+#                 kwargs["mask"] = mask_f
+#                 response = client.images.edit(**kwargs)
+#         else:
+#             response = client.images.edit(**kwargs)
+ 
+#     saved_files = []
+#     for img in response.data:
+#         if img.b64_json:
+#             data     = base64.b64decode(img.b64_json)
+#             filepath = _save_image_bytes(data, "png")
+#             saved_files.append(filepath)
+ 
+#     return {
+#         "platform": "OpenAI DALL-E 2 Edit",
+#         "source":   image_path,
+#         "prompt":   prompt,
+#         "size":     size,
+#         "files":    saved_files,
+#         "count":    len(saved_files),
+#     }
+ 
+ 
+# @mcp.tool()
+# def openai_variate_image(
+#     image_path: str,
+#     n: int = 2,
+#     size: str = "1024x1024",
+# ) -> dict:
+#     """
+#     Generate variations of an existing image using OpenAI DALL-E 2.
+#     image_path: path to a square PNG image (max 4MB)
+#     n: number of variations to generate (1-4)
+#     size: '256x256', '512x512', or '1024x1024'
+#     """
+#     client = get_openai_client()
+#     with open(image_path, "rb") as img_f:
+#         response = client.images.create_variation(
+#             image=img_f,
+#             n=min(n, 4),
+#             size=size,
+#             response_format="b64_json",
+#         )
+ 
+#     saved_files = []
+#     for img in response.data:
+#         if img.b64_json:
+#             data     = base64.b64decode(img.b64_json)
+#             filepath = _save_image_bytes(data, "png")
+#             saved_files.append(filepath)
+ 
+#     return {
+#         "platform": "OpenAI DALL-E 2 Variations",
+#         "source":   image_path,
+#         "files":    saved_files,
+#         "count":    len(saved_files),
+#     }
+ 
+ 
+# @mcp.tool()
+# def image_list_generated(platform: str = "all") -> list:
+#     """
+#     List all previously generated images saved locally.
+#     platform: 'all' to show everything, or filter by name in filename.
+#     """
+#     _ensure_img_dir()
+#     files = sorted(Path(IMG_OUTPUT_DIR).glob("*.*"), key=lambda f: f.stat().st_mtime, reverse=True)
+#     return [
+#         {
+#             "filename": f.name,
+#             "path":     str(f),
+#             "size_kb":  round(f.stat().st_size / 1024, 1),
+#             "modified": f.stat().st_mtime,
+#         }
+#         for f in files
+#         if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
+#     ]
+
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# DROPBOX
+# ══════════════════════════════════════════════════════════════════════════════
+# Setup:
+#   pip install dropbox
+#   .env: DROPBOX_ACCESS_TOKEN=sl.your-token-here
+# ══════════════════════════════════════════════════════════════════════════════
+
+def get_dropbox():
+    """Return a Dropbox client using the access token from .env."""
     try:
         from dotenv import load_dotenv
         load_dotenv()
     except ImportError:
         pass
-    from google import genai
-    key = os.environ.get("GOOGLE_API_KEY", "")
-    if not key:
-        raise ValueError("GOOGLE_API_KEY not set in .env")
-    return genai.Client(api_key=key)
- 
- 
+    import dropbox
+    token = os.environ.get("DROPBOX_ACCESS_TOKEN", "")
+    if not token:
+        raise ValueError("DROPBOX_ACCESS_TOKEN not set in .env")
+    return dropbox.Dropbox(token)
+
+
+def _dbx_path(path: str) -> str:
+    """Normalize path — Dropbox requires leading slash, root is empty string."""
+    if path in ("", "/", "root"):
+        return ""
+    return "/" + path.lstrip("/")
+
+
+def _fmt_entry(entry) -> dict:
+    """Format a Dropbox metadata entry into a clean dict."""
+    import dropbox
+    base = {
+        "name":          entry.name,
+        "path":          entry.path_display,
+        "type":          "folder" if isinstance(entry, dropbox.files.FolderMetadata) else "file",
+    }
+    if isinstance(entry, dropbox.files.FileMetadata):
+        base["size_kb"]   = round(entry.size / 1024, 1)
+        base["modified"]  = str(entry.server_modified)
+        base["rev"]       = entry.rev
+        base["id"]        = entry.id
+    return base
+
+
+# ── ACCOUNT ───────────────────────────────────────────────────────────────────
+
 @mcp.tool()
-def nanobana_generate_image(
-    prompt: str,
-    output_file: str = None,
-) -> dict:
+def dropbox_get_account_info() -> dict:
+    """Get Dropbox account info: name, email, storage usage."""
+    dbx     = get_dropbox()
+    account = dbx.users_get_current_account()
+    usage   = dbx.users_get_space_usage()
+    used    = usage.used
+    alloc   = usage.allocation.get_individual().allocated if usage.allocation.is_individual() else 0
+    return {
+        "name":          account.name.display_name,
+        "email":         account.email,
+        "account_id":    account.account_id,
+        "country":       account.country,
+        "used_gb":       round(used / 1e9, 2),
+        "allocated_gb":  round(alloc / 1e9, 2),
+        "used_percent":  round(used / alloc * 100, 1) if alloc else 0,
+    }
+
+
+# ── LIST & SEARCH ─────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def dropbox_list_folder(
+    folder_path: str = "",
+    recursive: bool = False,
+) -> list:
     """
-    Generate an image using Nano Banana (Gemini 2.0 Flash) — free tier available.
-    Uses Gemini's native multimodal image generation.
-    prompt: describe the image you want e.g. 'a futuristic city at sunset, cinematic'
-    output_file: optional filename e.g. 'my_image.png' — saved to generated_images/
+    List files and folders in a Dropbox folder.
+    folder_path: e.g. 'Documents/Reports' or '' for root
+    recursive: if True, lists all files in all subfolders too
     """
-    from google import genai
-    from google.genai import types
- 
-    client   = get_gemini_client()
-    response = client.models.generate_content(
-        model="gemini-2.0-flash-exp",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_modalities=["Text", "Image"]
-        ),
+    dbx    = get_dropbox()
+    path   = _dbx_path(folder_path)
+    result = dbx.files_list_folder(path, recursive=recursive)
+    entries = list(result.entries)
+    while result.has_more:
+        result  = dbx.files_list_folder_continue(result.cursor)
+        entries += result.entries
+    return [_fmt_entry(e) for e in entries]
+
+
+@mcp.tool()
+def dropbox_search(
+    query: str,
+    folder_path: str = "",
+    max_results: int = 20,
+) -> list:
+    """
+    Search for files and folders by name or content.
+    query: search term e.g. 'budget report'
+    folder_path: limit search to a specific folder (optional)
+    """
+    import dropbox as dbx_mod
+    dbx    = get_dropbox()
+    opts   = dbx_mod.files.SearchOptions(
+        path=_dbx_path(folder_path) or None,
+        max_results=max_results,
     )
- 
-    saved_files = []
-    description = ""
- 
-    for part in response.candidates[0].content.parts:
-        if part.text:
-            description = part.text
-        elif part.inline_data:
-            ext      = part.inline_data.mime_type.split("/")[-1]
-            filename = output_file or f"{uuid.uuid4().hex}.{ext}"
-            filepath = f"{IMG_OUTPUT_DIR}/{filename}"
-            _ensure_img_dir()
-            Path(filepath).write_bytes(part.inline_data.data)
-            saved_files.append(filepath)
- 
-    return {
-        "platform":    "Nano Banana (Gemini 2.0 Flash)",
-        "prompt":      prompt,
-        "files":       saved_files,
-        "description": description,
-        "count":       len(saved_files),
-    }
- 
- 
-@mcp.tool()
-def nanobana_generate_imagen(
-    prompt: str,
-    number_of_images: int = 1,
-    aspect_ratio: str = "1:1",
-    negative_prompt: str = "",
-) -> dict:
-    """
-    Generate high-quality images using Google Imagen 3 via Nano Banana.
-    Higher quality than gemini-2.0-flash but costs ~$0.03/image (no free tier).
-    prompt: describe the image e.g. 'portrait of a CEO in a modern office, professional'
-    number_of_images: 1-4
-    aspect_ratio: '1:1', '16:9', '9:16', '4:3', '3:4'
-    negative_prompt: what to exclude e.g. 'blurry, low quality, text'
-    """
-    from google import genai
-    from google.genai import types
- 
-    client   = get_gemini_client()
-    config   = types.GenerateImagesConfig(
-        number_of_images=min(number_of_images, 4),
-        aspect_ratio=aspect_ratio,
-        output_mime_type="image/jpeg",
-    )
-    if negative_prompt:
-        config.negative_prompt = negative_prompt
- 
-    response = client.models.generate_images(
-        model="imagen-3.0-generate-002",
-        prompt=prompt,
-        config=config,
-    )
- 
-    saved_files = []
-    for img in response.generated_images:
-        filepath = _save_image_bytes(img.image.image_bytes, "jpg")
-        saved_files.append(filepath)
- 
-    return {
-        "platform":    "Nano Banana (Imagen 3)",
-        "prompt":      prompt,
-        "aspect_ratio": aspect_ratio,
-        "files":       saved_files,
-        "count":       len(saved_files),
-    }
- 
- 
-@mcp.tool()
-def nanobana_edit_image(
-    image_path: str,
-    instruction: str,
-) -> dict:
-    """
-    Edit an existing image using Nano Banana (Gemini 2.0 Flash).
-    image_path: path to the source image file e.g. 'generated_images/abc.png'
-    instruction: what to change e.g. 'replace the background with a beach sunset'
-    """
-    from google import genai
-    from google.genai import types
- 
-    client    = get_gemini_client()
-    img_bytes = Path(image_path).read_bytes()
-    ext       = Path(image_path).suffix.lstrip(".")
-    mime      = f"image/{ext}" if ext in ("png", "jpg", "jpeg", "webp") else "image/png"
- 
-    response = client.models.generate_content(
-        model="gemini-2.0-flash-exp",
-        contents=[
-            instruction,
-            types.Part.from_bytes(data=img_bytes, mime_type=mime),
-        ],
-        config=types.GenerateContentConfig(
-            response_modalities=["Text", "Image"]
-        ),
-    )
- 
-    saved_files = []
-    description = ""
-    for part in response.candidates[0].content.parts:
-        if part.text:
-            description = part.text
-        elif part.inline_data:
-            ext2     = part.inline_data.mime_type.split("/")[-1]
-            filepath = _save_image_bytes(part.inline_data.data, ext2)
-            saved_files.append(filepath)
- 
-    return {
-        "platform":    "Nano Banana (Gemini 2.0 Flash Edit)",
-        "source":      image_path,
-        "instruction": instruction,
-        "files":       saved_files,
-        "description": description,
-        "count":       len(saved_files),
-    }
- 
- 
-# ── OPENAI DALL-E 3 ───────────────────────────────────────────────────────────
- 
-def get_openai_client():
-    try:
-        from dotenv import load_dotenv
-        load_dotenv()
-    except ImportError:
-        pass
-    from openai import OpenAI
-    key = os.environ.get("OPENAI_API_KEY", "")
-    if not key:
-        raise ValueError("OPENAI_API_KEY not set in .env")
-    return OpenAI(api_key=key)
- 
- 
-@mcp.tool()
-def openai_generate_image(
-    prompt: str,
-    size: str = "1024x1024",
-    quality: str = "standard",
-    style: str = "vivid",
-    n: int = 1,
-) -> dict:
-    """
-    Generate an image using OpenAI DALL-E 3.
-    prompt: describe the image e.g. 'a minimalist logo for a tech startup, flat design'
-    size: '1024x1024', '1792x1024' (landscape), '1024x1792' (portrait)
-    quality: 'standard' (faster, cheaper) or 'hd' (more detail, costs more)
-    style: 'vivid' (hyper-real, dramatic) or 'natural' (more realistic, subtle)
-    n: number of images — DALL-E 3 only supports n=1
-    """
-    import urllib.request
- 
-    client   = get_openai_client()
-    response = client.images.generate(
-        model="dall-e-3",
-        prompt=prompt,
-        size=size,
-        quality=quality,
-        style=style,
-        n=1,
-        response_format="b64_json",
-    )
- 
-    saved_files = []
-    revised_prompts = []
- 
-    for img in response.data:
-        revised_prompts.append(img.revised_prompt or prompt)
-        if img.b64_json:
-            data     = base64.b64decode(img.b64_json)
-            filepath = _save_image_bytes(data, "png")
-            saved_files.append(filepath)
- 
-    return {
-        "platform":        "OpenAI DALL-E 3",
-        "prompt":          prompt,
-        "revised_prompts": revised_prompts,
-        "size":            size,
-        "quality":         quality,
-        "style":           style,
-        "files":           saved_files,
-        "count":           len(saved_files),
-    }
- 
- 
-@mcp.tool()
-def openai_edit_image(
-    image_path: str,
-    prompt: str,
-    mask_path: str = None,
-    size: str = "1024x1024",
-) -> dict:
-    """
-    Edit an image using OpenAI DALL-E 2 inpainting.
-    image_path: path to PNG image (must be square, max 4MB)
-    prompt: describe what you want in the edited area
-    mask_path: optional PNG with transparent areas showing where to edit
-    size: '256x256', '512x512', or '1024x1024'
-    """
-    client = get_openai_client()
- 
-    with open(image_path, "rb") as img_f:
-        kwargs = {
-            "image":  img_f,
-            "prompt": prompt,
-            "size":   size,
-            "response_format": "b64_json",
-            "n": 1,
-        }
-        if mask_path:
-            with open(mask_path, "rb") as mask_f:
-                kwargs["mask"] = mask_f
-                response = client.images.edit(**kwargs)
-        else:
-            response = client.images.edit(**kwargs)
- 
-    saved_files = []
-    for img in response.data:
-        if img.b64_json:
-            data     = base64.b64decode(img.b64_json)
-            filepath = _save_image_bytes(data, "png")
-            saved_files.append(filepath)
- 
-    return {
-        "platform": "OpenAI DALL-E 2 Edit",
-        "source":   image_path,
-        "prompt":   prompt,
-        "size":     size,
-        "files":    saved_files,
-        "count":    len(saved_files),
-    }
- 
- 
-@mcp.tool()
-def openai_variate_image(
-    image_path: str,
-    n: int = 2,
-    size: str = "1024x1024",
-) -> dict:
-    """
-    Generate variations of an existing image using OpenAI DALL-E 2.
-    image_path: path to a square PNG image (max 4MB)
-    n: number of variations to generate (1-4)
-    size: '256x256', '512x512', or '1024x1024'
-    """
-    client = get_openai_client()
-    with open(image_path, "rb") as img_f:
-        response = client.images.create_variation(
-            image=img_f,
-            n=min(n, 4),
-            size=size,
-            response_format="b64_json",
-        )
- 
-    saved_files = []
-    for img in response.data:
-        if img.b64_json:
-            data     = base64.b64decode(img.b64_json)
-            filepath = _save_image_bytes(data, "png")
-            saved_files.append(filepath)
- 
-    return {
-        "platform": "OpenAI DALL-E 2 Variations",
-        "source":   image_path,
-        "files":    saved_files,
-        "count":    len(saved_files),
-    }
- 
- 
-@mcp.tool()
-def image_list_generated(platform: str = "all") -> list:
-    """
-    List all previously generated images saved locally.
-    platform: 'all' to show everything, or filter by name in filename.
-    """
-    _ensure_img_dir()
-    files = sorted(Path(IMG_OUTPUT_DIR).glob("*.*"), key=lambda f: f.stat().st_mtime, reverse=True)
+    result = dbx.files_search_v2(query, options=opts)
     return [
         {
-            "filename": f.name,
-            "path":     str(f),
-            "size_kb":  round(f.stat().st_size / 1024, 1),
-            "modified": f.stat().st_mtime,
+            "name":     m.metadata.get_metadata().name,
+            "path":     m.metadata.get_metadata().path_display,
+            "type":     "file" if hasattr(m.metadata.get_metadata(), "size") else "folder",
         }
-        for f in files
-        if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
+        for m in result.matches
     ]
+
+
+@mcp.tool()
+def dropbox_get_file_info(file_path: str) -> dict:
+    """Get metadata for a specific file or folder."""
+    dbx    = get_dropbox()
+    meta   = dbx.files_get_metadata(_dbx_path(file_path))
+    return _fmt_entry(meta)
+
+
+# ── UPLOAD & DOWNLOAD ─────────────────────────────────────────────────────────
+
+@mcp.tool()
+def dropbox_upload_file(
+    local_path: str,
+    dropbox_path: str,
+    overwrite: bool = True,
+) -> dict:
+    """
+    Upload a local file to Dropbox.
+    local_path: path to file on your computer e.g. 'C:\\reports\\q3.pdf'
+    dropbox_path: destination in Dropbox e.g. 'Reports/q3.pdf'
+    overwrite: if True, replaces existing file with same name
+    """
+    import dropbox as dbx_mod
+    dbx  = get_dropbox()
+    mode = dbx_mod.files.WriteMode.overwrite if overwrite else dbx_mod.files.WriteMode.add
+    with open(local_path, "rb") as f:
+        data = f.read()
+    meta = dbx.files_upload(data, _dbx_path(dropbox_path), mode=mode)
+    return {
+        "uploaded":  True,
+        "name":      meta.name,
+        "path":      meta.path_display,
+        "size_kb":   round(meta.size / 1024, 1),
+        "modified":  str(meta.server_modified),
+    }
+
+
+@mcp.tool()
+def dropbox_upload_large_file(
+    local_path: str,
+    dropbox_path: str,
+    overwrite: bool = True,
+) -> dict:
+    """
+    Upload a large file to Dropbox using chunked upload session (for files > 150MB).
+    local_path: path to file on your computer
+    dropbox_path: destination in Dropbox
+    """
+    import dropbox as dbx_mod
+    dbx        = get_dropbox()
+    chunk_size = 150 * 1024 * 1024  # 150MB chunks
+    mode       = dbx_mod.files.WriteMode.overwrite if overwrite else dbx_mod.files.WriteMode.add
+    file_size  = os.path.getsize(local_path)
+
+    with open(local_path, "rb") as f:
+        if file_size <= chunk_size:
+            meta = dbx.files_upload(f.read(), _dbx_path(dropbox_path), mode=mode)
+            return {"uploaded": True, "path": meta.path_display, "size_kb": round(meta.size / 1024, 1)}
+
+        # Start upload session
+        session = dbx.files_upload_session_start(f.read(chunk_size))
+        cursor  = dbx_mod.files.UploadSessionCursor(
+            session_id=session.session_id,
+            offset=f.tell(),
+        )
+        commit = dbx_mod.files.CommitInfo(path=_dbx_path(dropbox_path), mode=mode)
+
+        while f.tell() < file_size:
+            remaining = file_size - f.tell()
+            if remaining <= chunk_size:
+                meta = dbx.files_upload_session_finish(f.read(remaining), cursor, commit)
+            else:
+                dbx.files_upload_session_append_v2(f.read(chunk_size), cursor)
+                cursor.offset = f.tell()
+
+    return {
+        "uploaded": True,
+        "path":     meta.path_display,
+        "size_mb":  round(file_size / 1e6, 1),
+    }
+
+
+@mcp.tool()
+def dropbox_download_file(
+    dropbox_path: str,
+    local_path: str,
+) -> dict:
+    """
+    Download a file from Dropbox to your local machine.
+    dropbox_path: path in Dropbox e.g. 'Reports/q3.pdf'
+    local_path: where to save it e.g. 'C:\\Downloads\\q3.pdf'
+    """
+    dbx = get_dropbox()
+    os.makedirs(os.path.dirname(os.path.abspath(local_path)), exist_ok=True)
+    meta, response = dbx.files_download(_dbx_path(dropbox_path))
+    with open(local_path, "wb") as f:
+        f.write(response.content)
+    return {
+        "downloaded": True,
+        "name":       meta.name,
+        "saved_to":   local_path,
+        "size_kb":    round(meta.size / 1024, 1),
+    }
+
+
+# ── MANAGE FILES & FOLDERS ────────────────────────────────────────────────────
+
+@mcp.tool()
+def dropbox_create_folder(folder_path: str) -> dict:
+    """Create a new folder in Dropbox."""
+    dbx  = get_dropbox()
+    meta = dbx.files_create_folder_v2(_dbx_path(folder_path))
+    return {
+        "created": True,
+        "path":    meta.metadata.path_display,
+        "name":    meta.metadata.name,
+    }
+
+
+@mcp.tool()
+def dropbox_delete(path: str) -> dict:
+    """
+    Delete a file or folder from Dropbox (moves to trash).
+    path: e.g. 'Reports/old_file.pdf' or 'OldFolder'
+    """
+    dbx  = get_dropbox()
+    meta = dbx.files_delete_v2(_dbx_path(path))
+    return {
+        "deleted": True,
+        "path":    meta.metadata.path_display,
+        "name":    meta.metadata.name,
+    }
+
+
+@mcp.tool()
+def dropbox_move(
+    from_path: str,
+    to_path: str,
+    overwrite: bool = False,
+) -> dict:
+    """
+    Move a file or folder to a new location in Dropbox.
+    from_path: current path e.g. 'Documents/file.pdf'
+    to_path: new path e.g. 'Archive/file.pdf'
+    """
+    dbx  = get_dropbox()
+    meta = dbx.files_move_v2(
+        _dbx_path(from_path),
+        _dbx_path(to_path),
+        allow_overwrite=overwrite,
+    )
+    return {
+        "moved":     True,
+        "from":      from_path,
+        "to":        meta.metadata.path_display,
+        "name":      meta.metadata.name,
+    }
+
+
+@mcp.tool()
+def dropbox_copy(
+    from_path: str,
+    to_path: str,
+    overwrite: bool = False,
+) -> dict:
+    """
+    Copy a file or folder to a new location in Dropbox.
+    from_path: source path e.g. 'Templates/report.docx'
+    to_path: destination path e.g. 'Reports/q3_report.docx'
+    """
+    dbx  = get_dropbox()
+    meta = dbx.files_copy_v2(
+        _dbx_path(from_path),
+        _dbx_path(to_path),
+        allow_overwrite=overwrite,
+    )
+    return {
+        "copied": True,
+        "from":   from_path,
+        "to":     meta.metadata.path_display,
+        "name":   meta.metadata.name,
+    }
+
+
+@mcp.tool()
+def dropbox_rename(path: str, new_name: str) -> dict:
+    """
+    Rename a file or folder in Dropbox.
+    path: current path e.g. 'Reports/old_name.pdf'
+    new_name: just the new filename e.g. 'new_name.pdf'
+    """
+    dbx      = get_dropbox()
+    p        = _dbx_path(path)
+    parent   = "/".join(p.split("/")[:-1]) or ""
+    new_path = f"{parent}/{new_name}" if parent else f"/{new_name}"
+    meta     = dbx.files_move_v2(p, new_path)
+    return {
+        "renamed":   True,
+        "old_path":  path,
+        "new_path":  meta.metadata.path_display,
+        "new_name":  meta.metadata.name,
+    }
+
+
+# ── SHARING ───────────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def dropbox_create_shared_link(
+    path: str,
+    allow_download: bool = True,
+) -> dict:
+    """
+    Create a public shareable link for a file or folder.
+    path: e.g. 'Reports/q3.pdf'
+    allow_download: if True, the link allows downloading the file
+    """
+    import dropbox as dbx_mod
+    dbx = get_dropbox()
+    try:
+        result = dbx.sharing_create_shared_link_with_settings(
+            _dbx_path(path),
+            settings=dbx_mod.sharing.SharedLinkSettings(
+                requested_visibility=dbx_mod.sharing.RequestedVisibility.public,
+                allow_download=allow_download,
+            )
+        )
+    except dbx_mod.exceptions.ApiError as e:
+        # Link already exists — retrieve it
+        if "shared_link_already_exists" in str(e):
+            links  = dbx.sharing_list_shared_links(path=_dbx_path(path))
+            result = links.links[0]
+        else:
+            raise
+    return {
+        "path":       path,
+        "shared_url": result.url,
+        "link_type":  "public",
+    }
+
+
+@mcp.tool()
+def dropbox_list_shared_links(path: str = "") -> list:
+    """List all shared links for a specific path or the whole account."""
+    dbx    = get_dropbox()
+    result = dbx.sharing_list_shared_links(
+        path=_dbx_path(path) if path else None
+    )
+    return [
+        {
+            "name":       l.name,
+            "path":       getattr(l, "path_lower", ""),
+            "shared_url": l.url,
+        }
+        for l in result.links
+    ]
+
+
+@mcp.tool()
+def dropbox_revoke_shared_link(shared_url: str) -> dict:
+    """Revoke (delete) a shared link so it no longer works."""
+    get_dropbox().sharing_revoke_shared_link(shared_url)
+    return {"revoked": True, "url": shared_url}
+
+
+@mcp.tool()
+def dropbox_share_folder(
+    folder_path: str,
+    emails: list,
+    access_level: str = "viewer",
+) -> dict:
+    """
+    Share a Dropbox folder with specific people via email.
+    folder_path: e.g. 'Projects/Alpha'
+    emails: list of emails e.g. ['ali@gmail.com', 'sara@gmail.com']
+    access_level: 'viewer' (read only) or 'editor' (can edit)
+    """
+    import dropbox as dbx_mod
+    dbx  = get_dropbox()
+    perm = (
+        dbx_mod.sharing.AccessLevel.editor
+        if access_level == "editor"
+        else dbx_mod.sharing.AccessLevel.viewer
+    )
+    members = [
+        dbx_mod.sharing.AddMember(
+            member=dbx_mod.sharing.MemberSelector.email(email),
+            access_level=perm,
+        )
+        for email in emails
+    ]
+    # First share the folder, then add members
+    try:
+        shared = dbx.sharing_share_folder(_dbx_path(folder_path))
+        import time
+        # Poll until folder is shared
+        for _ in range(10):
+            if hasattr(shared, "sharing_info"):
+                break
+            time.sleep(2)
+            job = dbx.sharing_check_share_job_status(shared.get_async_job_id())
+            if job.is_complete():
+                shared = job.get_complete()
+                break
+        shared_folder_id = shared.shared_folder_id
+    except Exception:
+        # Already shared — get existing
+        meta             = dbx.sharing_get_folder_metadata(_dbx_path(folder_path))
+        shared_folder_id = meta.shared_folder_id
+
+    dbx.sharing_add_folder_member(shared_folder_id, members)
+    return {
+        "shared":           True,
+        "folder":           folder_path,
+        "invited":          emails,
+        "access_level":     access_level,
+        "shared_folder_id": shared_folder_id,
+    }
+
+
+# ── FILE REQUESTS ─────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def dropbox_create_file_request(
+    title: str,
+    destination_folder: str,
+    deadline: str = None,
+) -> dict:
+    """
+    Create a Dropbox file request — a link you share with others so they
+    can upload files directly to your Dropbox without needing an account.
+    title: name of the request e.g. 'Q3 Reports Submission'
+    destination_folder: where uploads go e.g. 'Submissions/Q3'
+    deadline: optional ISO date e.g. '2025-12-31'
+    """
+    import dropbox as dbx_mod
+    dbx = get_dropbox()
+
+    deadline_obj = None
+    if deadline:
+        from datetime import datetime
+        deadline_obj = dbx_mod.file_requests.FileRequestDeadline(
+            deadline=datetime.strptime(deadline, "%Y-%m-%d")
+        )
+
+    result = dbx.file_requests_create(
+        title=title,
+        destination=_dbx_path(destination_folder),
+        deadline=deadline_obj,
+    )
+    return {
+        "created":     True,
+        "request_id":  result.id,
+        "title":       result.title,
+        "url":         result.url,
+        "destination": destination_folder,
+        "deadline":    deadline or "none",
+    }
+
+
+@mcp.tool()
+def dropbox_list_file_requests() -> list:
+    """List all active file requests in your Dropbox."""
+    dbx    = get_dropbox()
+    result = dbx.file_requests_list_v2()
+    return [
+        {
+            "request_id":  r.id,
+            "title":       r.title,
+            "url":         r.url,
+            "destination": r.destination,
+            "is_open":     r.is_open,
+            "file_count":  r.file_count,
+        }
+        for r in result.file_requests
+    ]
+
+
+@mcp.tool()
+def dropbox_delete_file_request(request_id: str) -> dict:
+    """Delete a file request by its ID."""
+    get_dropbox().file_requests_delete([request_id])
+    return {"deleted": True, "request_id": request_id}
+
+
+# ── RESTORE & HISTORY ─────────────────────────────────────────────────────────
+
+@mcp.tool()
+def dropbox_list_file_versions(file_path: str, max_results: int = 10) -> list:
+    """
+    List previous versions of a file (Dropbox keeps version history).
+    file_path: e.g. 'Reports/budget.xlsx'
+    """
+    dbx    = get_dropbox()
+    result = dbx.files_list_revisions(_dbx_path(file_path), limit=max_results)
+    return [
+        {
+            "rev":      r.rev,
+            "modified": str(r.server_modified),
+            "size_kb":  round(r.size / 1024, 1),
+        }
+        for r in result.entries
+    ]
+
+
+@mcp.tool()
+def dropbox_restore_file_version(file_path: str, rev: str) -> dict:
+    """
+    Restore a file to a previous version.
+    file_path: e.g. 'Reports/budget.xlsx'
+    rev: revision ID from dropbox_list_file_versions
+    """
+    dbx  = get_dropbox()
+    meta = dbx.files_restore(_dbx_path(file_path), rev)
+    return {
+        "restored": True,
+        "path":     meta.path_display,
+        "rev":      meta.rev,
+        "modified": str(meta.server_modified),
+    }
  
 # ══════════════════════════════════════════════════════════════════════════════
 # ENTRY POINT
