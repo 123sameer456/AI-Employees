@@ -3,8 +3,8 @@ import { getEmployees } from '../api/employees';
 import { getTeams } from '../api/teams';
 import EmployeeModal from '../components/EmployeeModal';
 import TeamModal from '../components/TeamModal';
-import { getMessages, saveMessages as saveMessagesAPI } from '../api/chat';
-
+import { getMessages, saveMessages as saveMessagesAPI, askAgent } from '../api/chat';
+import ReactMarkdown from 'react-markdown';
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const POSITION_LABELS = {
@@ -189,7 +189,7 @@ function MentionInput({ value, onChange, onSend, members }) {
 
 // ─── Single Chat Window ───────────────────────────────────────────────────────
 
-function ChatWindow({ chat, onClose, onOpenDetail, index }) {
+function ChatWindow({ chat, onClose, onOpenDetail, index, isFullscreen, onToggleFullscreen }) {
   const { type, data } = chat;
   const chatKey = getChatKey(type, data.id);
 
@@ -236,7 +236,7 @@ function ChatWindow({ chat, onClose, onOpenDetail, index }) {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, typing]);
 
-  const sendMessage = useCallback(() => {
+ const sendMessage = useCallback(async () => {
     const text = input.trim();
     if (!text) return;
 
@@ -247,33 +247,81 @@ function ChatWindow({ chat, onClose, onOpenDetail, index }) {
     setInput('');
     setTyping(true);
 
-    // Simulate AI reply after 1–2s
-    const delay = 900 + Math.random() * 800;
-    setTimeout(() => {
-      let replyText;
-      if (type === 'team') {
-        const replies = TEAM_REPLIES(data.name, data.members_detail || []);
-        replyText = randomReply(replies);
-      } else {
-        replyText = randomReply(EMPLOYEE_REPLIES);
-      }
+    // Build history for agent (last 10 messages, converted to {role, content})
+    const history = messages.slice(-10).map((m) => ({
+      role: m.sender === 'user' ? 'user' : 'assistant',
+      content: m.text,
+    }));
+
+    try {
+      const res = await askAgent(chatKey, text, history);
+      const replyText = res.data.reply;
       const aiMsg = { id: nextId.current++, sender: 'ai', text: replyText, ts: Date.now() };
       const withReply = [...updated, aiMsg];
       setMessages(withReply);
-      saveMessagesAPI(chatKey, updated).catch(() => {});
+      saveMessagesAPI(chatKey, withReply).catch(() => {});
+    } catch (err) {
+      const errMsg = {
+        id: nextId.current++,
+        sender: 'ai',
+        text: 'Sorry, I encountered an error. Please try again.',
+        ts: Date.now(),
+      };
+      const withErr = [...updated, errMsg];
+      setMessages(withErr);
+      saveMessagesAPI(chatKey, withErr).catch(() => {});
+    } finally {
       setTyping(false);
-    }, delay);
-  }, [input, messages, chatKey, type, data]);
+    }
+  }, [input, messages, chatKey]);
+
 
   // Render text with @mentions highlighted
-  const renderText = (text) => {
+const renderText = (text, isUser) => {
+  if (isUser) {
+    // User messages: just highlight @mentions, no markdown
     const parts = text.split(/(@\w[\w\s]*)/g);
     return parts.map((part, i) =>
       part.startsWith('@')
-        ? <span key={i} style={{ color: 'var(--color-primary)', fontWeight: 700, background: 'rgba(108,127,216,0.1)', borderRadius: 4, padding: '0 2px' }}>{part}</span>
+        ? <span key={i} style={{ color: 'rgba(255,255,255,0.9)', fontWeight: 700, background: 'rgba(255,255,255,0.2)', borderRadius: 4, padding: '0 2px' }}>{part}</span>
         : part
     );
-  };
+  }
+
+  // AI messages: full markdown rendering
+  return (
+    <ReactMarkdown
+      components={{
+        p: ({ children }) => <p style={{ margin: '0 0 0.5rem 0', lineHeight: 1.6 }}>{children}</p>,
+        strong: ({ children }) => <strong style={{ fontWeight: 700, color: 'var(--color-heading)' }}>{children}</strong>,
+        em: ({ children }) => <em style={{ fontStyle: 'italic' }}>{children}</em>,
+        h1: ({ children }) => <h1 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--color-heading)', margin: '0.5rem 0 0.25rem' }}>{children}</h1>,
+        h2: ({ children }) => <h2 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--color-heading)', margin: '0.5rem 0 0.25rem' }}>{children}</h2>,
+        h3: ({ children }) => <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--color-heading)', margin: '0.4rem 0 0.2rem' }}>{children}</h3>,
+        ul: ({ children }) => <ul style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>{children}</ul>,
+        ol: ({ children }) => <ol style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>{children}</ol>,
+        li: ({ children }) => <li style={{ margin: '0.15rem 0', lineHeight: 1.5 }}>{children}</li>,
+        a: ({ href, children }) => (
+          <a href={href} target="_blank" rel="noopener noreferrer"
+            style={{ color: 'var(--color-primary)', textDecoration: 'underline', fontWeight: 600 }}>
+            {children}
+          </a>
+        ),
+        code: ({ inline, children }) => inline
+          ? <code style={{ background: 'rgba(108,127,216,0.1)', padding: '0.1rem 0.35rem', borderRadius: 4, fontSize: '0.82rem', fontFamily: 'monospace' }}>{children}</code>
+          : <pre style={{ background: 'var(--color-card)', border: '1px solid var(--color-border)', borderRadius: 8, padding: '0.65rem 0.85rem', overflowX: 'auto', fontSize: '0.82rem', fontFamily: 'monospace', margin: '0.4rem 0' }}><code>{children}</code></pre>,
+        blockquote: ({ children }) => (
+          <blockquote style={{ borderLeft: '3px solid var(--color-primary)', margin: '0.4rem 0', paddingLeft: '0.75rem', color: 'var(--color-text)', fontStyle: 'italic' }}>
+            {children}
+          </blockquote>
+        ),
+        hr: () => <hr style={{ border: 'none', borderTop: '1px solid var(--color-border)', margin: '0.5rem 0' }} />,
+      }}
+    >
+      {text}
+    </ReactMarkdown>
+  );
+};
 
   const photoUrl  = type === 'employee' ? data.photo_url : null;
   const name      = type === 'employee' ? data.name : data.name;
@@ -286,7 +334,24 @@ function ChatWindow({ chat, onClose, onOpenDetail, index }) {
   const rightOffset = 16 + index * (380 + 12);
 
   return (
-    <div style={{
+   <div style={isFullscreen ? {
+      position: 'fixed',
+      top: 64,           // below navbar
+      left: 280,         // beside side panel
+      right: 0,
+      bottom: 0,
+      width: 'auto',
+      height: 'auto',
+      background: 'white',
+      border: 'none',
+      borderRadius: 0,
+      boxShadow: 'none',
+      display: 'flex',
+      flexDirection: 'column',
+      zIndex: 800,
+      overflow: 'hidden',
+      animation: 'slideUp 0.22s ease',
+    } : {
       position: 'fixed',
       bottom: 0,
       right: rightOffset,
@@ -325,6 +390,15 @@ function ChatWindow({ chat, onClose, onOpenDetail, index }) {
             {subtitle}
           </div>
         </div>
+        {/* Fullscreen toggle */}
+        <button
+          onClick={() => onToggleFullscreen(getChatKey(chat.type, chat.data.id))}
+          title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+          style={{ background: 'rgba(255,255,255,0.18)', border: 'none', borderRadius: 8, width: 30, height: 30, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '0.85rem', flexShrink: 0 }}
+        >
+          {isFullscreen ? '⛶' : '⛶'}
+        </button>
+
         {/* Detail button */}
         <button
           onClick={() => onOpenDetail(chat)}
@@ -381,7 +455,7 @@ function ChatWindow({ chat, onClose, onOpenDetail, index }) {
                   border: isUser ? 'none' : '1px solid var(--color-border)',
                   wordBreak: 'break-word',
                 }}>
-                  {renderText(msg.text)}
+                  {renderText(msg.text, isUser)}
                 </div>
                 <div style={{
                   fontSize: '0.68rem', color: '#aab0cc', marginTop: '0.2rem',
@@ -489,6 +563,7 @@ export default function MeetingRoomPage() {
   const [openChats, setOpenChats] = useState([]);   // max 3, each: { type, data }
   const [search, setSearch]       = useState('');
   const [detailTarget, setDetailTarget] = useState(null); // { type, data }
+  const [fullscreenChat, setFullscreenChat] = useState(null); // chat key or null
 
   useEffect(() => {
     Promise.all([getEmployees(), getTeams()])
@@ -704,15 +779,26 @@ export default function MeetingRoomPage() {
       </div>
 
       {/* ── Floating chat windows ── */}
-      {openChats.map((chat, idx) => (
-        <ChatWindow
-          key={getChatKey(chat.type, chat.data.id)}
-          chat={chat}
-          index={idx}
-          onClose={() => closeChat(getChatKey(chat.type, chat.data.id))}
-          onOpenDetail={setDetailTarget}
-        />
-      ))}
+      {openChats.map((chat, idx) => {
+        const key = getChatKey(chat.type, chat.data.id);
+        const isFullscreen = fullscreenChat === key;
+        // In fullscreen mode, only render the fullscreen chat
+        if (fullscreenChat && !isFullscreen) return null;
+        return (
+          <ChatWindow
+            key={key}
+            chat={chat}
+            index={idx}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={(k) => setFullscreenChat(fullscreenChat === k ? null : k)}
+            onClose={() => {
+              if (isFullscreen) setFullscreenChat(null);
+              closeChat(key);
+            }}
+            onOpenDetail={setDetailTarget}
+          />
+        );
+      })}
 
       {/* ── Detail modals ── */}
       {detailTarget?.type === 'employee' && (

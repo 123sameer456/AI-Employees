@@ -11,3 +11,7 @@ export const getMessages = (chatKey) =>
 
 export const saveMessages = (chatKey, messages) =>
   API.post(`/chat/${chatKey}/messages/`, { messages });
+
+
+export const askAgent = (chatKey, message, history) =>
+  API.post(`/chat/${chatKey}/agent-reply/`, { message, history });

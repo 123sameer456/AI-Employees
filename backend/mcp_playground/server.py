@@ -2275,7 +2275,7 @@ import json
 import time
 import requests as _requests
  
-LINKEDIN_TOKEN_FILE = r"tokens\linkedin_token.json"
+LINKEDIN_TOKEN_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tokens", "linkedin_token.json")
 LINKEDIN_V2         = "https://api.linkedin.com/v2"
 LINKEDIN_USERINFO   = "https://api.linkedin.com/v2/userinfo"
 LINKEDIN_UGC        = "https://api.linkedin.com/v2/ugcPosts"
