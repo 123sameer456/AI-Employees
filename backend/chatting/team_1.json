@@ -1,0 +1,38 @@
+[
+  {
+    "id": 1,
+    "sender": "user",
+    "text": "Hi Customer Success Squad team! What's the current status?",
+    "ts": 1775510178275
+  },
+  {
+    "id": 2,
+    "sender": "ai",
+    "text": "The Customer Success Squad team is fully briefed. @Camila Harper has started the analysis.",
+    "ts": 1775510188275
+  },
+  {
+    "id": 3,
+    "sender": "user",
+    "text": "Great. Can someone handle the documentation?",
+    "ts": 1775510198275
+  },
+  {
+    "id": 4,
+    "sender": "ai",
+    "text": "@Alex Carter will own the documentation. Draft ready by EOD.",
+    "ts": 1775510208275
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "text": "well played team Squad",
+    "ts": 1775510485634
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "text": "Hi Guys! please well come to ours new member for Outreach Specialist. he will handle Linkedin and Instagram for Outreach work",
+    "ts": 1775510822109
+  }
+]

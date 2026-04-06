@@ -18,6 +18,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'corsheaders',
     'integrations',
+    'chat',
 ]
 
 MIDDLEWARE = [
@@ -95,3 +96,6 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.IsAuthenticatedOrReadOnly',
     ],
 }
+
+
+CHAT_DIR = BASE_DIR / 'chatting'

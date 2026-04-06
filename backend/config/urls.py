@@ -7,4 +7,5 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/v1/', include('integrations.urls')),
     path('api-auth/', include('rest_framework.urls')),
+    path('api/v1/chat/', include('chat.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

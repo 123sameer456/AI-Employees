@@ -3,6 +3,7 @@ import { getEmployees } from '../api/employees';
 import { getTeams } from '../api/teams';
 import EmployeeModal from '../components/EmployeeModal';
 import TeamModal from '../components/TeamModal';
+import { getMessages, saveMessages as saveMessagesAPI } from '../api/chat';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -44,27 +45,11 @@ const TEAM_REPLIES = (teamName, members) => {
   ];
 };
 
-// ─── Chat Storage (JSON files simulated in localStorage per chat) ─────────────
 
-const STORAGE_PREFIX = 'meeting_chat_';
-
-function loadMessages(chatKey) {
-  try {
-    const raw = localStorage.getItem(STORAGE_PREFIX + chatKey);
-    return raw ? JSON.parse(raw) : [];
-  } catch { return []; }
-}
-
-function saveMessages(chatKey, messages) {
-  try {
-    localStorage.setItem(STORAGE_PREFIX + chatKey, JSON.stringify(messages));
-  } catch {}
-}
-
+// Chat messages are saved in chatting/*.json under keys like "employee_3" or "team_1"
 function getChatKey(type, id) {
   return `${type}_${id}`;
 }
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatTime(ts) {
@@ -208,25 +193,39 @@ function ChatWindow({ chat, onClose, onOpenDetail, index }) {
   const { type, data } = chat;
   const chatKey = getChatKey(type, data.id);
 
-  const [messages, setMessages] = useState(() => {
-    const saved = loadMessages(chatKey);
-    if (saved.length > 0) return saved;
-    // Seed mock messages
-    const now = Date.now();
-    const mock = type === 'employee' ? [
-      { id: 1, sender: 'user',     text: 'Hey! Can you help me draft a project proposal?', ts: now - 300000 },
-      { id: 2, sender: 'ai',       text: "Of course! I'd be happy to help. What's the project about?", ts: now - 290000 },
-      { id: 3, sender: 'user',     text: 'It\'s about automating our customer onboarding workflow.', ts: now - 280000 },
-      { id: 4, sender: 'ai',       text: "Great initiative! I'll prepare a structured proposal covering scope, timeline, and deliverables. Give me a moment.", ts: now - 270000 },
-    ] : [
-      { id: 1, sender: 'user',     text: `Hi ${data.name} team! What's the current status on our main project?`, ts: now - 300000 },
-      { id: 2, sender: 'ai',       text: `The ${data.name} team is fully briefed. @${data.members_detail?.[0]?.name || 'Lead'} has started the initial analysis.`, ts: now - 290000, mentions: [data.members_detail?.[0]?.name].filter(Boolean) },
-      { id: 3, sender: 'user',     text: `Great. Can someone handle the documentation?`, ts: now - 280000 },
-      { id: 4, sender: 'ai',       text: `Absolutely! @${data.members_detail?.[1]?.name || data.team_lead_detail?.name || 'Team'} will own the documentation. We'll have a draft ready by EOD.`, ts: now - 270000, mentions: [data.members_detail?.[1]?.name || data.team_lead_detail?.name].filter(Boolean) },
-    ];
-    saveMessages(chatKey, mock);
-    return mock;
-  });
+  const [messages, setMessages] = useState([]);
+  const [loadingMsgs, setLoadingMsgs] = useState(true);
+
+  // Load messages from server JSON file on mount
+  useEffect(() => {
+    getMessages(chatKey)
+      .then((res) => {
+        const data = res.data;
+        if (data.length > 0) {
+          setMessages(data);
+        } else {
+          // Seed mock messages first time
+          const now = Date.now();
+          const mock = type === 'employee' ? [
+            { id: 1, sender: 'user', text: 'Hey! Can you help me draft a project proposal?', ts: now - 300000 },
+            { id: 2, sender: 'ai',   text: "Of course! I'd be happy to help. What's the project about?", ts: now - 290000 },
+            { id: 3, sender: 'user', text: "It's about automating our customer onboarding workflow.", ts: now - 280000 },
+            { id: 4, sender: 'ai',   text: "Great initiative! I'll prepare a structured proposal covering scope, timeline, and deliverables.", ts: now - 270000 },
+          ] : [
+            { id: 1, sender: 'user', text: `Hi ${data.name || chat.data.name} team! What's the current status?`, ts: now - 300000 },
+            { id: 2, sender: 'ai',   text: `The ${chat.data.name} team is fully briefed. @${chat.data.members_detail?.[0]?.name || 'Lead'} has started the analysis.`, ts: now - 290000 },
+            { id: 3, sender: 'user', text: "Great. Can someone handle the documentation?", ts: now - 280000 },
+            { id: 4, sender: 'ai',   text: `@${chat.data.members_detail?.[1]?.name || chat.data.team_lead_detail?.name || 'Team'} will own the documentation. Draft ready by EOD.`, ts: now - 270000 },
+          ];
+          setMessages(mock);
+          saveMessagesAPI(chatKey, mock).catch(() => {});
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoadingMsgs(false));
+  }, [chatKey]);
+
+  
 
   const [input, setInput]       = useState('');
   const [typing, setTyping]     = useState(false);
@@ -244,7 +243,7 @@ function ChatWindow({ chat, onClose, onOpenDetail, index }) {
     const userMsg = { id: nextId.current++, sender: 'user', text, ts: Date.now() };
     const updated = [...messages, userMsg];
     setMessages(updated);
-    saveMessages(chatKey, updated);
+    saveMessagesAPI(chatKey, updated).catch(() => {});
     setInput('');
     setTyping(true);
 
@@ -261,7 +260,7 @@ function ChatWindow({ chat, onClose, onOpenDetail, index }) {
       const aiMsg = { id: nextId.current++, sender: 'ai', text: replyText, ts: Date.now() };
       const withReply = [...updated, aiMsg];
       setMessages(withReply);
-      saveMessages(chatKey, withReply);
+      saveMessagesAPI(chatKey, updated).catch(() => {});
       setTyping(false);
     }, delay);
   }, [input, messages, chatKey, type, data]);
@@ -349,7 +348,9 @@ function ChatWindow({ chat, onClose, onOpenDetail, index }) {
         display: 'flex', flexDirection: 'column', gap: '0.55rem',
         background: '#F8F9FF',
       }}>
-        {messages.map((msg) => {
+        {loadingMsgs ? (
+            <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-text)', fontSize: '0.82rem' }}>Loading messages…</div>
+          ) : messages.map((msg) => {
           const isUser = msg.sender === 'user';
           return (
             <div key={msg.id} style={{
