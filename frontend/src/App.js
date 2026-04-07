@@ -6,6 +6,9 @@ import CreateEmployeePage from './pages/CreateEmployeePage';
 import AllEmployeesPage from './pages/AllEmployeesPage';
 import CreateTeamPage from './pages/CreateTeamPage';
 import MeetingRoomPage from './pages/MeetingRoomPage';
+import CalendarPage from './pages/CalendarPage';
+
+// inside your view switch:
 
 export default function App() {
   const [view, setView] = useState('user');
@@ -18,6 +21,7 @@ export default function App() {
       case 'create-employee': return <CreateEmployeePage onNavigate={setView} />;
       case 'create-team':     return <CreateTeamPage onNavigate={setView} />;
       case 'meeting':         return <MeetingRoomPage />;
+      case 'calendar':        return <CalendarPage />;
       default:                return <UserPage />;
     }
   };

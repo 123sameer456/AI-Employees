@@ -76,7 +76,15 @@ export default function Navbar({ view, setView }) {
             </div>
           )}
         </div>
-
+        
+         {/* Calendar */}
+          <button
+            className={`nav-btn ${view === 'calendar' ? 'active' : ''}`}
+            onClick={() => handleNav('calendar')}
+            style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+          >
+            📅 Calendar
+          </button>
         <button className={`nav-btn ${view === 'admin' ? 'active' : ''}`} onClick={() => handleNav('admin')}>
           Admin
         </button>

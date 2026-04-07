@@ -136,5 +136,29 @@
     "sender": "ai",
     "text": "Here's a comparison table summarizing the key points between Claude Code, Antigravity, and Warp AI:\n\n| Feature                     | Claude Code                               | Antigravity                             | Warp AI                                  |\n|-----------------------------|-------------------------------------------|-----------------------------------------|------------------------------------------|\n| **Primary Focus**           | Terminal-based command generation         | Parallel agent coordination for frontend builds | Rich editing and flexibility              |\n| **Agent Coordination**      | Single-agent tool with subagent support   | Multiple agents work in parallel        | Built-in coding agent with context referencing |\n| **Best Use Case**           | Complex refactoring and CI/CD automation   | Rapid prototyping and frontend development | Rich diff editing and model flexibility   |\n| **User Experience**         | Sequential, file-level approach           | Integrated development environment       | Enhanced editing features                  |\n| **Current Popularity**      | Gaining traction for complex tasks        | Currently favored for frontend builds   | Preferred for flexibility in coding tasks  |\n\n### Sources:\n- [Claude Code vs. Antigravity: Which AI Tool Is Better? - DataCamp](https://www.datacamp.com/blog/claude-code-vs-antigravity)\n- [Claude Code vs Warp | Medium](https://medium.com/@thelazyindiantechie/claude-code-vs-warp-whi-257f4a7ab528)\n\nIf you need further details or another action, just let me know!",
     "ts": 1775575409271
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "text": "kk",
+    "ts": 1775596958986
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "If you have any more questions or need further assistance, feel free to ask!",
+    "ts": 1775596970449
+  },
+  {
+    "id": 14,
+    "sender": "user",
+    "text": "thanks",
+    "ts": 1775597844871
+  },
+  {
+    "id": 15,
+    "sender": "ai",
+    "text": "You're welcome! If you need anything else, just let me know. Have a great day!",
+    "ts": 1775597858576
   }
 ]

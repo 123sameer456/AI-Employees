@@ -99,3 +99,4 @@ REST_FRAMEWORK = {
 
 
 CHAT_DIR = BASE_DIR / 'chatting'
+
