@@ -2564,225 +2564,225 @@ def linkedin_get_post_stats(post_id: str) -> dict:
 # #   3. Add to .env: TAVILY_API_KEY=tvly-...
 # # ══════════════════════════════════════════════════════════════════════════════
  
-# def get_tavily():
-#     """Return a Tavily client using the API key from .env."""
-#     try:
-#         from dotenv import load_dotenv
-#         load_dotenv()
-#     except ImportError:
-#         pass
-#     from tavily import TavilyClient
-#     key = os.environ.get("TAVILY_API_KEY", "")
-#     if not key:
-#         raise ValueError(
-#             "TAVILY_API_KEY not set. "
-#             "Get your key at https://app.tavily.com and add it to .env"
-#         )
-#     return TavilyClient(api_key=key)
+def get_tavily():
+    """Return a Tavily client using the API key from .env."""
+    try:
+        from dotenv import load_dotenv
+        load_dotenv()
+    except ImportError:
+        pass
+    from tavily import TavilyClient
+    key = os.environ.get("TAVILY_API_KEY", "")
+    if not key:
+        raise ValueError(
+            "TAVILY_API_KEY not set. "
+            "Get your key at https://app.tavily.com and add it to .env"
+        )
+    return TavilyClient(api_key=key)
  
  
-# # ── WEB SEARCH ────────────────────────────────────────────────────────────────
+# ── WEB SEARCH ────────────────────────────────────────────────────────────────
  
-# @mcp.tool()
-# def web_search(query: str, max_results: int = 5, include_answer: bool = True) -> dict:
-#     """
-#     Search the web for any topic or question.
-#     Returns an AI-generated answer plus source links with content snippets.
-#     query: what to search e.g. 'best Python frameworks 2025'
-#     max_results: number of sources to return (1-10)
-#     include_answer: if True, returns a direct AI answer on top of sources
-#     """
-#     client = get_tavily()
-#     resp   = client.search(
-#         query=query,
-#         max_results=max_results,
-#         include_answer=include_answer,
-#         include_raw_content=False,
-#     )
-#     return {
-#         "query":        query,
-#         "answer":       resp.get("answer", ""),
-#         "sources": [
-#             {
-#                 "title":   r.get("title", ""),
-#                 "url":     r.get("url", ""),
-#                 "snippet": r.get("content", ""),
-#                 "score":   round(r.get("score", 0), 3),
-#             }
-#             for r in resp.get("results", [])
-#         ],
-#         "result_count": len(resp.get("results", [])),
-#     }
- 
- 
-# @mcp.tool()
-# def web_search_detailed(query: str, max_results: int = 5) -> dict:
-#     """
-#     Deep web search that returns full page content from each result (not just snippets).
-#     Best for research tasks where you need complete information from sources.
-#     query: e.g. 'how to structure a SaaS pricing page'
-#     """
-#     client = get_tavily()
-#     resp   = client.search(
-#         query=query,
-#         max_results=max_results,
-#         include_answer=True,
-#         include_raw_content=True,
-#         search_depth="advanced",
-#     )
-#     return {
-#         "query":  query,
-#         "answer": resp.get("answer", ""),
-#         "sources": [
-#             {
-#                 "title":        r.get("title", ""),
-#                 "url":          r.get("url", ""),
-#                 "snippet":      r.get("content", ""),
-#                 "full_content": (r.get("raw_content") or "")[:3000],
-#                 "score":        round(r.get("score", 0), 3),
-#             }
-#             for r in resp.get("results", [])
-#         ],
-#         "result_count": len(resp.get("results", [])),
-#     }
+@mcp.tool()
+def web_search(query: str, max_results: int = 5, include_answer: bool = True) -> dict:
+    """
+    Search the web for any topic or question.
+    Returns an AI-generated answer plus source links with content snippets.
+    query: what to search e.g. 'best Python frameworks 2025'
+    max_results: number of sources to return (1-10)
+    include_answer: if True, returns a direct AI answer on top of sources
+    """
+    client = get_tavily()
+    resp   = client.search(
+        query=query,
+        max_results=max_results,
+        include_answer=include_answer,
+        include_raw_content=False,
+    )
+    return {
+        "query":        query,
+        "answer":       resp.get("answer", ""),
+        "sources": [
+            {
+                "title":   r.get("title", ""),
+                "url":     r.get("url", ""),
+                "snippet": r.get("content", ""),
+                "score":   round(r.get("score", 0), 3),
+            }
+            for r in resp.get("results", [])
+        ],
+        "result_count": len(resp.get("results", [])),
+    }
  
  
-# # ── NEWS SEARCH ───────────────────────────────────────────────────────────────
- 
-# @mcp.tool()
-# def web_search_news(query: str, max_results: int = 5, days: int = 7) -> dict:
-#     """
-#     Search for recent news articles on a topic.
-#     query: topic to search e.g. 'AI startups Pakistan'
-#     max_results: number of articles to return
-#     days: only return news from the last N days (default 7)
-#     """
-#     client = get_tavily()
-#     resp   = client.search(
-#         query=query,
-#         max_results=max_results,
-#         include_answer=True,
-#         topic="news",
-#         days=days,
-#     )
-#     return {
-#         "query":         query,
-#         "answer":        resp.get("answer", ""),
-#         "articles": [
-#             {
-#                 "title":     r.get("title", ""),
-#                 "url":       r.get("url", ""),
-#                 "summary":   r.get("content", ""),
-#                 "published": r.get("published_date", ""),
-#                 "score":     round(r.get("score", 0), 3),
-#             }
-#             for r in resp.get("results", [])
-#         ],
-#         "article_count": len(resp.get("results", [])),
-#         "days_searched": days,
-#     }
+@mcp.tool()
+def web_search_detailed(query: str, max_results: int = 5) -> dict:
+    """
+    Deep web search that returns full page content from each result (not just snippets).
+    Best for research tasks where you need complete information from sources.
+    query: e.g. 'how to structure a SaaS pricing page'
+    """
+    client = get_tavily()
+    resp   = client.search(
+        query=query,
+        max_results=max_results,
+        include_answer=True,
+        include_raw_content=True,
+        search_depth="advanced",
+    )
+    return {
+        "query":  query,
+        "answer": resp.get("answer", ""),
+        "sources": [
+            {
+                "title":        r.get("title", ""),
+                "url":          r.get("url", ""),
+                "snippet":      r.get("content", ""),
+                "full_content": (r.get("raw_content") or "")[:3000],
+                "score":        round(r.get("score", 0), 3),
+            }
+            for r in resp.get("results", [])
+        ],
+        "result_count": len(resp.get("results", [])),
+    }
  
  
-# # ── EXTRACT URL CONTENT ───────────────────────────────────────────────────────
+# ── NEWS SEARCH ───────────────────────────────────────────────────────────────
  
-# @mcp.tool()
-# def web_extract_url(url: str) -> dict:
-#     """
-#     Extract the full readable content from a specific URL.
-#     Useful for reading articles, blog posts, documentation, or any webpage.
-#     url: full URL e.g. 'https://example.com/article'
-#     """
-#     client  = get_tavily()
-#     resp    = client.extract(urls=[url])
-#     results = resp.get("results", [])
-#     if not results:
-#         failed = resp.get("failed_results", [])
-#         return {
-#             "url":     url,
-#             "success": False,
-#             "error":   failed[0].get("error", "No content returned") if failed else "Unknown error",
-#         }
-#     r       = results[0]
-#     content = r.get("raw_content", "")
-#     return {
-#         "url":            url,
-#         "success":        True,
-#         "title":          r.get("title", ""),
-#         "content":        content[:8000],
-#         "content_length": len(content),
-#         "truncated":      len(content) > 8000,
-#     }
- 
- 
-# @mcp.tool()
-# def web_extract_multiple_urls(urls: list) -> list:
-#     """
-#     Extract readable content from multiple URLs at once (max 5).
-#     urls: list of full URLs e.g. ['https://site1.com', 'https://site2.com']
-#     """
-#     client      = get_tavily()
-#     urls        = urls[:5]
-#     resp        = client.extract(urls=urls)
-#     success_map = {r["url"]: r for r in resp.get("results", [])}
-#     failed_map  = {r["url"]: r for r in resp.get("failed_results", [])}
-#     output      = []
-#     for url in urls:
-#         if url in success_map:
-#             r       = success_map[url]
-#             content = r.get("raw_content", "")
-#             output.append({
-#                 "url":       url,
-#                 "success":   True,
-#                 "title":     r.get("title", ""),
-#                 "content":   content[:5000],
-#                 "truncated": len(content) > 5000,
-#             })
-#         else:
-#             output.append({
-#                 "url":     url,
-#                 "success": False,
-#                 "error":   failed_map.get(url, {}).get("error", "Failed to extract"),
-#             })
-#     return output
+@mcp.tool()
+def web_search_news(query: str, max_results: int = 5, days: int = 7) -> dict:
+    """
+    Search for recent news articles on a topic.
+    query: topic to search e.g. 'AI startups Pakistan'
+    max_results: number of articles to return
+    days: only return news from the last N days (default 7)
+    """
+    client = get_tavily()
+    resp   = client.search(
+        query=query,
+        max_results=max_results,
+        include_answer=True,
+        topic="news",
+        days=days,
+    )
+    return {
+        "query":         query,
+        "answer":        resp.get("answer", ""),
+        "articles": [
+            {
+                "title":     r.get("title", ""),
+                "url":       r.get("url", ""),
+                "summary":   r.get("content", ""),
+                "published": r.get("published_date", ""),
+                "score":     round(r.get("score", 0), 3),
+            }
+            for r in resp.get("results", [])
+        ],
+        "article_count": len(resp.get("results", [])),
+        "days_searched": days,
+    }
  
  
-# # ── RESEARCH ──────────────────────────────────────────────────────────────────
+# ── EXTRACT URL CONTENT ───────────────────────────────────────────────────────
  
-# @mcp.tool()
-# def web_research_topic(topic: str, max_sources: int = 5) -> dict:
-#     """
-#     Research a topic in depth — searches the web, reads top sources,
-#     and returns a comprehensive summary with citations.
-#     Best for: market research, competitor analysis, learning about a subject.
-#     topic: e.g. 'SaaS pricing strategies for startups 2025'
-#     max_sources: how many sources to pull from (3-7 recommended)
-#     """
-#     client = get_tavily()
-#     resp   = client.search(
-#         query=topic,
-#         max_results=max_sources,
-#         include_answer=True,
-#         include_raw_content=True,
-#         search_depth="advanced",
-#     )
-#     sources      = []
-#     full_content = ""
-#     for i, r in enumerate(resp.get("results", []), 1):
-#         content = (r.get("raw_content") or r.get("content", ""))[:2000]
-#         full_content += f"\n\nSource {i} — {r.get('title', '')}:\n{content}"
-#         sources.append({
-#             "index":   i,
-#             "title":   r.get("title", ""),
-#             "url":     r.get("url", ""),
-#             "snippet": r.get("content", ""),
-#         })
-#     return {
-#         "topic":        topic,
-#         "summary":      resp.get("answer", ""),
-#         "sources":      sources,
-#         "source_count": len(sources),
-#         "full_content": full_content.strip(),
-#     }
+@mcp.tool()
+def web_extract_url(url: str) -> dict:
+    """
+    Extract the full readable content from a specific URL.
+    Useful for reading articles, blog posts, documentation, or any webpage.
+    url: full URL e.g. 'https://example.com/article'
+    """
+    client  = get_tavily()
+    resp    = client.extract(urls=[url])
+    results = resp.get("results", [])
+    if not results:
+        failed = resp.get("failed_results", [])
+        return {
+            "url":     url,
+            "success": False,
+            "error":   failed[0].get("error", "No content returned") if failed else "Unknown error",
+        }
+    r       = results[0]
+    content = r.get("raw_content", "")
+    return {
+        "url":            url,
+        "success":        True,
+        "title":          r.get("title", ""),
+        "content":        content[:8000],
+        "content_length": len(content),
+        "truncated":      len(content) > 8000,
+    }
+ 
+ 
+@mcp.tool()
+def web_extract_multiple_urls(urls: list) -> list:
+    """
+    Extract readable content from multiple URLs at once (max 5).
+    urls: list of full URLs e.g. ['https://site1.com', 'https://site2.com']
+    """
+    client      = get_tavily()
+    urls        = urls[:5]
+    resp        = client.extract(urls=urls)
+    success_map = {r["url"]: r for r in resp.get("results", [])}
+    failed_map  = {r["url"]: r for r in resp.get("failed_results", [])}
+    output      = []
+    for url in urls:
+        if url in success_map:
+            r       = success_map[url]
+            content = r.get("raw_content", "")
+            output.append({
+                "url":       url,
+                "success":   True,
+                "title":     r.get("title", ""),
+                "content":   content[:5000],
+                "truncated": len(content) > 5000,
+            })
+        else:
+            output.append({
+                "url":     url,
+                "success": False,
+                "error":   failed_map.get(url, {}).get("error", "Failed to extract"),
+            })
+    return output
+ 
+ 
+# ── RESEARCH ──────────────────────────────────────────────────────────────────
+ 
+@mcp.tool()
+def web_research_topic(topic: str, max_sources: int = 5) -> dict:
+    """
+    Research a topic in depth — searches the web, reads top sources,
+    and returns a comprehensive summary with citations.
+    Best for: market research, competitor analysis, learning about a subject.
+    topic: e.g. 'SaaS pricing strategies for startups 2025'
+    max_sources: how many sources to pull from (3-7 recommended)
+    """
+    client = get_tavily()
+    resp   = client.search(
+        query=topic,
+        max_results=max_sources,
+        include_answer=True,
+        include_raw_content=True,
+        search_depth="advanced",
+    )
+    sources      = []
+    full_content = ""
+    for i, r in enumerate(resp.get("results", []), 1):
+        content = (r.get("raw_content") or r.get("content", ""))[:2000]
+        full_content += f"\n\nSource {i} — {r.get('title', '')}:\n{content}"
+        sources.append({
+            "index":   i,
+            "title":   r.get("title", ""),
+            "url":     r.get("url", ""),
+            "snippet": r.get("content", ""),
+        })
+    return {
+        "topic":        topic,
+        "summary":      resp.get("answer", ""),
+        "sources":      sources,
+        "source_count": len(sources),
+        "full_content": full_content.strip(),
+    }
 
 
 
