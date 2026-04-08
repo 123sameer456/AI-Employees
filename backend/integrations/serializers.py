@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from .models import Integration, AIEmployee, AITeam, TeamResource
+from .models import Integration, AIEmployee, AITeam, TeamResource, UserProfile
+from django.contrib.auth.models import User
 
 
 class IntegrationSerializer(serializers.ModelSerializer):
@@ -144,3 +145,48 @@ class AITeamSerializer(serializers.ModelSerializer):
         return TeamResourceSerializer(
             obj.resources.all(), many=True, context={'request': request}
         ).data
+
+
+class UserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ('id', 'username', 'email')
+
+
+class RegisterSerializer(serializers.ModelSerializer):
+    agency_logo = serializers.ImageField(write_only=True, required=False)
+
+    class Meta:
+        model = User
+        fields = ('id', 'username', 'email', 'password', 'agency_logo')
+        extra_kwargs = {'password': {'write_only': True}}
+
+    def create(self, validated_data):
+        logo = validated_data.pop('agency_logo', None)
+        user = User.objects.create_user(
+            username=validated_data['username'],
+            email=validated_data.get('email', ''),
+            password=validated_data['password']
+        )
+        profile = UserProfile.objects.create(user=user)
+        if logo:
+            profile.agency_logo = logo
+            profile.save()
+        return user
+
+
+class UserProfileSerializer(serializers.ModelSerializer):
+    username = serializers.ReadOnlyField(source='user.username')
+    email = serializers.ReadOnlyField(source='user.email')
+    agency_logo_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = UserProfile
+        fields = ('id', 'username', 'email', 'agency_logo', 'agency_logo_url', 'platform_keys')
+        read_only_fields = ('username', 'email', 'agency_logo_url')
+
+    def get_agency_logo_url(self, obj):
+        request = self.context.get('request')
+        if obj.agency_logo and request:
+            return request.build_absolute_uri(obj.agency_logo.url)
+        return None

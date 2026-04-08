@@ -3,8 +3,8 @@ import os
 from pathlib import Path
 from django.conf import settings
 from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
 
 
 import sys
@@ -16,17 +16,21 @@ from mcp_playground.agent_runner import run_agent
 CHAT_DIR = Path(settings.BASE_DIR) / 'chatting'
 
 
-def get_chat_file(chat_key):
-    CHAT_DIR.mkdir(exist_ok=True)
-    # Sanitize filename — only allow alphanumeric, underscore, hyphen
+def get_chat_file(user, chat_key):
+    # Sanitize user string
+    safe_user = f"user_{user.id}_{''.join(c for c in user.username if c.isalnum() or c in ('_','-'))}"
+    user_dir = CHAT_DIR / safe_user
+    user_dir.mkdir(parents=True, exist_ok=True)
+
+    # Sanitize filename
     safe_key = "".join(c for c in chat_key if c.isalnum() or c in ('_', '-'))
-    return CHAT_DIR / f"{safe_key}.json"
+    return user_dir / f"{safe_key}.json"
 
 
-@csrf_exempt
-@require_http_methods(["GET", "POST"])
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
 def messages(request, chat_key):
-    chat_file = get_chat_file(chat_key)
+    chat_file = get_chat_file(request.user, chat_key)
 
     if request.method == "GET":
         if not chat_file.exists():
@@ -43,8 +47,8 @@ def messages(request, chat_key):
         return JsonResponse({'status': 'saved', 'file': chat_file.name})
     
 
-@csrf_exempt
-@require_http_methods(["POST"])
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
 def agent_reply(request, chat_key):
     """
     POST { history: [{role, content}...], message: "user text" }
@@ -59,7 +63,14 @@ def agent_reply(request, chat_key):
         if not user_message:
             return JsonResponse({'error': 'message is required'}, status=400)
 
-        reply = run_agent(history, user_message)
+        # Authenticate user from Token
+        platform_keys = getattr(request.user, 'profile', None)
+        if platform_keys:
+            platform_keys = platform_keys.platform_keys
+        else:
+            platform_keys = {}
+
+        reply = run_agent(history, user_message, platform_keys)
         return JsonResponse({'reply': reply})
 
     except Exception as e:

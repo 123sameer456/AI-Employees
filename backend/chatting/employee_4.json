@@ -160,5 +160,17 @@
     "sender": "ai",
     "text": "You're welcome! If you need anything else, just let me know. Have a great day!",
     "ts": 1775597858576
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "text": "hi",
+    "ts": 1775669502031
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "Hi there! How can I assist you today?",
+    "ts": 1775669508643
   }
 ]

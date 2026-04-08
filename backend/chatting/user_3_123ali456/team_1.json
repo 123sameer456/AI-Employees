@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "sender": "user",
+    "text": "Hi Customer Success Squad team! What's the current status?",
+    "ts": 1775675130628
+  },
+  {
+    "id": 2,
+    "sender": "ai",
+    "text": "The Customer Success Squad team is fully briefed. @Mark Henry has started the analysis.",
+    "ts": 1775675140628
+  },
+  {
+    "id": 3,
+    "sender": "user",
+    "text": "Great. Can someone handle the documentation?",
+    "ts": 1775675150628
+  },
+  {
+    "id": 4,
+    "sender": "ai",
+    "text": "@Camila Harper will own the documentation. Draft ready by EOD.",
+    "ts": 1775675160628
+  }
+]

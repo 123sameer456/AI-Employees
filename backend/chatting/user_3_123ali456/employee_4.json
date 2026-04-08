@@ -1,0 +1,38 @@
+[
+  {
+    "id": 1,
+    "sender": "user",
+    "text": "Hey! Can you help me draft a project proposal?",
+    "ts": 1775674805068
+  },
+  {
+    "id": 2,
+    "sender": "ai",
+    "text": "Of course! I'd be happy to help. What's the project about?",
+    "ts": 1775674815068
+  },
+  {
+    "id": 3,
+    "sender": "user",
+    "text": "It's about automating our customer onboarding workflow.",
+    "ts": 1775674825068
+  },
+  {
+    "id": 4,
+    "sender": "ai",
+    "text": "Great initiative! I'll prepare a structured proposal covering scope, timeline, and deliverables.",
+    "ts": 1775674835068
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "text": "hi",
+    "ts": 1775675263756
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "Hello! How can I assist you today?",
+    "ts": 1775675277394
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "id": 1,
+    "sender": "user",
+    "text": "Hi Customer Success Squad team! What's the current status?",
+    "ts": 1775675075329
+  },
+  {
+    "id": 2,
+    "sender": "ai",
+    "text": "The Customer Success Squad team is fully briefed. @Mark Henry has started the analysis.",
+    "ts": 1775675085329
+  },
+  {
+    "id": 3,
+    "sender": "user",
+    "text": "Great. Can someone handle the documentation?",
+    "ts": 1775675095329
+  },
+  {
+    "id": 4,
+    "sender": "ai",
+    "text": "@Camila Harper will own the documentation. Draft ready by EOD.",
+    "ts": 1775675105329
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "text": "tell me about yourself",
+    "ts": 1775675382818
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "I'm your AI assistant, here to help with tasks like scheduling, documentation, research, and more. I can assist with tools like Google Workspace, Slack, and web searches to streamline your workflow. How can I assist you today?",
+    "ts": 1775675394436
+  }
+]

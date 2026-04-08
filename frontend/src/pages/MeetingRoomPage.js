@@ -207,15 +207,9 @@ function ChatWindow({ chat, onClose, onOpenDetail, index, isFullscreen, onToggle
           // Seed mock messages first time
           const now = Date.now();
           const mock = type === 'employee' ? [
-            { id: 1, sender: 'user', text: 'Hey! Can you help me draft a project proposal?', ts: now - 300000 },
-            { id: 2, sender: 'ai',   text: "Of course! I'd be happy to help. What's the project about?", ts: now - 290000 },
-            { id: 3, sender: 'user', text: "It's about automating our customer onboarding workflow.", ts: now - 280000 },
-            { id: 4, sender: 'ai',   text: "Great initiative! I'll prepare a structured proposal covering scope, timeline, and deliverables.", ts: now - 270000 },
+            { id: 1, sender: 'ai', text: `Hello! I'm ${data.name || chat.data.name}. How can I assist you today?`, ts: now },
           ] : [
-            { id: 1, sender: 'user', text: `Hi ${data.name || chat.data.name} team! What's the current status?`, ts: now - 300000 },
-            { id: 2, sender: 'ai',   text: `The ${chat.data.name} team is fully briefed. @${chat.data.members_detail?.[0]?.name || 'Lead'} has started the analysis.`, ts: now - 290000 },
-            { id: 3, sender: 'user', text: "Great. Can someone handle the documentation?", ts: now - 280000 },
-            { id: 4, sender: 'ai',   text: `@${chat.data.members_detail?.[1]?.name || chat.data.team_lead_detail?.name || 'Team'} will own the documentation. Draft ready by EOD.`, ts: now - 270000 },
+            { id: 1, sender: 'ai', text: `Hello! The ${data.name || chat.data.name} team is ready. What would you like us to work on?`, ts: now },
           ];
           setMessages(mock);
           saveMessagesAPI(chatKey, mock).catch(() => {});

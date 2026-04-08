@@ -16,6 +16,36 @@ from dotenv import load_dotenv, find_dotenv
 # Load environment variables — searches current dir and all parent dirs
 load_dotenv(find_dotenv(usecwd=False, raise_error_if_not_found=False))
 
+import time
+from datetime import datetime, timedelta
+
+
+def _to_unix_timestamp(dt: datetime | str | int) -> int:
+    """
+    Convert various date formats to Unix timestamp (seconds since epoch).
+    Accepts: datetime object, ISO string, or existing timestamp.
+    """
+    if isinstance(dt, (int, float)):
+        return int(dt)
+    if isinstance(dt, str):
+        # Try parsing ISO format or common formats
+        try:
+            dt = datetime.fromisoformat(dt.replace('Z', '+00:00'))
+        except ValueError:
+            dt = datetime.strptime(dt, "%Y-%m-%d %H:%M:%S")
+    if isinstance(dt, datetime):
+        # Convert to UTC timestamp
+        return int(dt.timestamp())
+    raise ValueError(f"Cannot convert {dt} to timestamp")
+
+
+def _validate_schedule_time(scheduled_time: int) -> bool:
+    """Ensure scheduled time is in the future and within Meta's limits (up to 75 days)."""
+    now = int(time.time())
+    max_future = now + (75 * 24 * 60 * 60)  # 75 days in seconds
+    return now < scheduled_time <= max_future
+
+
 
 # ── Lazy import cache — heavy libs loaded only on first tool call ─────────────
 _gspread       = None
@@ -1714,6 +1744,108 @@ def fb_get_conversation_messages(conversation_id: str, max_results: int = 20) ->
     return result.get("data", [])
 
 
+@mcp.tool()
+def fb_create_scheduled_post(
+    message: str, 
+    scheduled_time: datetime | str | int,
+    link: str = None
+) -> dict:
+    """
+    Schedule a new post on your Facebook Page.
+    
+    message: the text content of the post.
+    scheduled_time: when to publish (datetime, ISO string, or Unix timestamp).
+    link: optional URL to attach to the post.
+    
+    Returns: post_id and scheduled_publish_time.
+    """
+    _check_meta_env()
+    
+    timestamp = _to_unix_timestamp(scheduled_time)
+    if not _validate_schedule_time(timestamp):
+        return {"error": "scheduled_time must be between now and 75 days in the future"}
+    
+    data = {
+        "message": message,
+        "published": False,
+        "scheduled_publish_time": timestamp,
+    }
+    if link:
+        data["link"] = link
+        
+    result = _meta_post(f"{META_PAGE_ID}/feed", data)
+    
+    if "id" in result:
+        return {
+            "success": True,
+            "post_id": result["id"],
+            "scheduled_publish_time": timestamp,
+            "scheduled_datetime": datetime.fromtimestamp(timestamp).isoformat()
+        }
+    return {"error": "Failed to schedule post", "details": result}
+
+
+@mcp.tool()
+def fb_list_scheduled_posts(max_results: int = 10) -> list:
+    """List scheduled (unpublished) posts on your Facebook Page."""
+    _check_meta_env()
+    result = _meta_get(f"{META_PAGE_ID}/posts", {
+        "fields": "id,message,scheduled_publish_time,created_time,permalink_url",
+        "filter": "scheduled",  # Only scheduled posts
+        "limit": max_results,
+    })
+    return result.get("data", [])
+
+
+@mcp.tool()
+def fb_update_scheduled_post(
+    post_id: str, 
+    message: str = None, 
+    scheduled_time: datetime | str | int = None,
+    link: str = None
+) -> dict:
+    """
+    Update a scheduled Facebook post.
+    Only works for posts that haven't been published yet.
+    """
+    _check_meta_env()
+    
+    data = {}
+    if message is not None:
+        data["message"] = message
+    if link is not None:
+        data["link"] = link
+    if scheduled_time is not None:
+        timestamp = _to_unix_timestamp(scheduled_time)
+        if not _validate_schedule_time(timestamp):
+            return {"error": "scheduled_time must be between now and 75 days in the future"}
+        data["scheduled_publish_time"] = timestamp
+        
+    if not data:
+        return {"error": "No fields provided to update"}
+        
+    return _meta_post(post_id, data)  # POST to post_id updates it
+
+
+@mcp.tool()
+def fb_publish_now(post_id: str) -> dict:
+    """
+    Publish a scheduled Facebook post immediately.
+    """
+    _check_meta_env()
+    return _meta_post(post_id, {
+        "published": True
+    })
+
+@mcp.tool()
+def fb_cancel_scheduled_post(post_id: str) -> dict:
+    """
+    Cancel/delete a scheduled Facebook post before it publishes.
+    """
+    _check_meta_env()
+    return _meta_delete(post_id)
+
+
 # ── INSTAGRAM ─────────────────────────────────────────────────────────────────
 
 @mcp.tool()
@@ -1862,7 +1994,130 @@ def ig_get_mentions() -> list:
     return result.get("data", [])
 
 
+@mcp.tool()
+def ig_create_scheduled_photo_post(
+    image_url: str, 
+    caption: str, 
+    scheduled_time: datetime | str | int
+) -> dict:
+    """
+    Schedule a new Instagram photo post.
+    
+    image_url: publicly accessible HTTPS URL of the image.
+    caption: post caption text.
+    scheduled_time: when to publish (datetime, ISO string, or Unix timestamp).
+    
+    Note: Requires Instagram Business account connected to Facebook Page.
+    """
+    if not INSTAGRAM_ACCOUNT_ID:
+        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+    
+    timestamp = _to_unix_timestamp(scheduled_time)
+    if not _validate_schedule_time(timestamp):
+        return {"error": "scheduled_time must be between now and 75 days in the future"}
+    
+    # Step 1: Create media container with scheduling params
+    container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
+        "image_url": image_url,
+        "caption": caption,
+        "published": False,
+        "scheduled_publish_time": timestamp,
+    })
+    
+    container_id = container.get("id")
+    if not container_id:
+        return {"error": "Failed to create media container", "details": container}
+    
+    # Step 2: Publish the container (this registers the schedule)
+    result = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media_publish", {
+        "creation_id": container_id,
+    })
+    
+    return {
+        "success": True,
+        "media_id": result.get("id"),
+        "container_id": container_id,
+        "scheduled_publish_time": timestamp,
+        "scheduled_datetime": datetime.fromtimestamp(timestamp).isoformat()
+    }
 
+
+@mcp.tool()
+def ig_create_scheduled_video_post(
+    video_url: str, 
+    caption: str, 
+    scheduled_time: datetime | str | int,
+    media_type: str = "REELS"  # or "IGTV", "FEED"
+) -> dict:
+    """
+    Schedule a new Instagram video/Reel post.
+    
+    video_url: publicly accessible HTTPS URL of the video.
+    caption: post caption text.
+    scheduled_time: when to publish.
+    media_type: "REELS" (default), "IGTV", or "FEED".
+    """
+    if not INSTAGRAM_ACCOUNT_ID:
+        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+    
+    timestamp = _to_unix_timestamp(scheduled_time)
+    if not _validate_schedule_time(timestamp):
+        return {"error": "scheduled_time must be between now and 75 days in the future"}
+    
+    container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
+        "video_url": video_url,
+        "caption": caption,
+        "media_type": media_type,
+        "published": False,
+        "scheduled_publish_time": timestamp,
+    })
+    
+    container_id = container.get("id")
+    if not container_id:
+        return {"error": "Failed to create video container", "details": container}
+    
+    result = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media_publish", {
+        "creation_id": container_id,
+    })
+    
+    return {
+        "success": True,
+        "media_id": result.get("id"),
+        "container_id": container_id,
+        "scheduled_publish_time": timestamp,
+        "scheduled_datetime": datetime.fromtimestamp(timestamp).isoformat()
+    }
+
+
+@mcp.tool()
+def ig_list_scheduled_posts(max_results: int = 10) -> list:
+    """
+    List scheduled Instagram posts.
+    Note: Instagram API doesn't have a direct 'scheduled' filter,
+    so we fetch recent media and filter client-side by status.
+    """
+    if not INSTAGRAM_ACCOUNT_ID:
+        raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
+        
+    result = _meta_get(f"{INSTAGRAM_ACCOUNT_ID}/media", {
+        "fields": "id,caption,media_type,timestamp,status_code,scheduled_publish_time",
+        "limit": max_results,
+    })
+    
+    posts = result.get("data", [])
+    # Filter for scheduled posts (status_code=1 means scheduled)
+    scheduled = [p for p in posts if p.get("status_code") == 1]
+    return scheduled
+
+
+
+
+@mcp.tool()
+def ig_cancel_scheduled_post(media_id: str) -> dict:
+    """
+    Cancel/delete a scheduled Instagram post before it publishes.
+    """
+    return _meta_delete(media_id)
 # ══════════════════════════════════════════════════════════════════════════════
 # THREADS API
 # ══════════════════════════════════════════════════════════════════════════════

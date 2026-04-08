@@ -21,6 +21,25 @@ from concurrent.futures import ThreadPoolExecutor
 from agents import Agent, Runner, ModelSettings
 from agents.mcp import MCPServerStdio
 
+
+from datetime import datetime, timezone, timedelta
+
+def _get_now_prompt() -> str:
+    """
+    Returns a formatted current time string injected into the system prompt.
+    Updates dynamically every time the agent processes a turn.
+    """
+    now_utc = datetime.now(timezone.utc)
+    now_khi = now_utc + timedelta(hours=5)  # Asia/Karachi is always UTC+5
+    
+    return (
+        f"🕒 CURRENT REFERENCE TIME:\n"
+        f"  UTC: {now_utc.strftime('%Y-%m-%d %H:%M:%S')}\n"
+        f"  Asia/Karachi: {now_khi.strftime('%Y-%m-%d %H:%M:%S')}\n"
+        f"Use this as your 'now' for scheduling. Meta APIs require UTC Unix timestamps."
+    )
+
+
 # ── CONFIG ────────────────────────────────────────────────────────────────────
 
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
@@ -85,18 +104,39 @@ BASE_SYSTEM = (
     "  forms_*    — Google Forms: create forms, read responses\n"
     "  meet_*     — Google Meet: create meeting links, invite attendees\n"
     "  slack_*    — Slack: send messages, DMs, manage channels, mention users\n"
-    "  web_*      — Internet: search web, read URLs, research topics, get news\n\n"
+    "  web_*      — Internet: search web, read URLs, research topics, get news\n"
+    "  fb_*       — Facebook: create, schedule, delete posts; manage comments, insights\n"
+    "  ig_*       — Instagram: create, schedule photo/video posts; manage comments, insights\n"
+    "  threads_*  — Threads: post and manage content\n"
+    "  linkedin_* — LinkedIn: post updates, manage profile\n"
+    "  nanobana_* / openai_* — Image generation\n\n"
+    "MULTI-IMAGE POSTING TOOLS (use these when user provides 2+ images for ONE post):\n"
+    "  ig_create_carousel_post(image_urls, caption)      — Instagram: ONE post with multiple images as carousel\n"
+    "  fb_create_multi_image_post(image_urls, message)   — Facebook: ONE post with multiple images\n"
+    "  linkedin_create_image_post(image_urls, text)      — LinkedIn: ONE post with multiple images\n"
+    "  threads_post_carousel(items, text)                — Threads: ONE post with multiple images\n\n"
     "STRICT RULES — always follow these:\n"
     "1. ALWAYS call the matching tool immediately. Never guess, never refuse without trying.\n"
     "2. web_search / web_research_topic / web_search_news — use these for ANY internet/current info request. "
     "   NEVER say you cannot access the internet.\n"
-    "3. slack_send_message — for channel messages. slack_send_dm — for private messages. "
-    "   slack_mention_user — to tag someone in a channel.\n"
-    "4. For multi-step tasks (search → format → send to Slack): call tools in sequence, one at a time.\n"
+    "3. slack_send_message — for channel messages. slack_send_dm — for private messages.\n"
+    "4. For multi-step tasks (search → format → post): call tools in sequence, one at a time.\n"
     "5. Calendar/Meet datetime format: YYYY-MM-DDTHH:MM:SS, default timezone Asia/Karachi.\n"
     "6. Call each tool ONCE. After success summarise and stop. On error report it — never loop.\n"
-    "7. Never tell the user to do something manually if a tool exists for it."
+    "7. Never tell the user to do something manually if a tool exists for it.\n"
+    "8. CRITICAL — MULTI-IMAGE RULE: When the user provides 2 or more image URLs and wants them "
+    "   in a SINGLE post, you MUST call the carousel/multi-image tool ONCE with ALL URLs in a list. "
+    "   NEVER call ig_create_photo_post, threads_post_image, or fb_create_post multiple times for "
+    "   the same set of images. Examples:\n"
+    "   - User gives 3 URLs for Instagram → call ig_create_carousel_post ONCE with image_urls=[url1, url2, url3]\n"
+    "   - User gives 3 URLs for Facebook → call fb_create_multi_image_post ONCE with image_urls=[url1, url2, url3]\n"
+    "   - User gives 3 URLs for Threads → call threads_post_carousel ONCE with items=[{type:IMAGE,url:url1}, ...]\n"
+    "   - User gives 3 URLs for LinkedIn → call linkedin_create_image_post ONCE with image_urls=[url1, url2, url3]\n"
+    "9. SCHEDULING NOTES: scheduled_time accepts ISO string ('2026-04-12T14:00:00') or Unix timestamp. "
+    "   Meta APIs use UTC — convert Asia/Karachi times by subtracting 5 hours.\n"
+    f"\n{_get_now_prompt()}"
 )
+
 
 def build_instructions(memory: ConversationMemory) -> str:
     ctx = memory.context_block()
@@ -162,10 +202,11 @@ async def main():
             )
 
             try:
+                # ✅ Fixed (use keyword args consistently):
                 result = await Runner.run(
-                max_turns=50,
                     starting_agent=agent,
                     input=memory.messages_for_runner(),
+                    max_turns=50,
                 )
             except Exception as e:
                 print(f"  Error: {str(e)[:200]}")

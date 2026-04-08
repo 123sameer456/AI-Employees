@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "sender": "ai",
+    "text": "Hello! I'm Mark Henry. How can I assist you today?",
+    "ts": 1775675717352
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "text": "my name is sameer who are you",
+    "ts": 1775675752876
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "I'm Mark Henry, your AI assistant here to help you with various tasks. How can I assist you today, Sameer?",
+    "ts": 1775675764199
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "text": "tell our power",
+    "ts": 1775675808404
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "I can assist with a variety of tasks, including:\n\n1. **Information Retrieval**: Searching the web for current information or specific topics.\n2. **Document Management**: Creating, editing, and managing documents and spreadsheets.\n3. **Social Media Management**: Posting and managing content on platforms like Facebook, Instagram, LinkedIn, and Threads.\n4. **Scheduling**: Managing calendar events and reminders.\n5. **Communication**: Sending emails or messages via platforms like Slack.\n\nLet me know what you need help with!",
+    "ts": 1775675820729
+  },
+  {
+    "id": 14,
+    "sender": "user",
+    "text": "thanks",
+    "ts": 1775675865163
+  },
+  {
+    "id": 15,
+    "sender": "ai",
+    "text": "You're welcome, Sameer! If you have any questions or need assistance, feel free to ask.",
+    "ts": 1775675874521
+  }
+]

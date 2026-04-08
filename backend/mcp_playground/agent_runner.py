@@ -35,14 +35,20 @@ BASE_SYSTEM = (
 )
 
 
-async def _run_agent_async(history: list[dict], user_message: str) -> str:
+from unittest.mock import patch
+
+async def _run_agent_async(history: list[dict], user_message: str, platform_keys: dict = None) -> str:
     """
     history: list of {role, content} dicts (prior conversation)
     user_message: the new message from the user
     Returns: AI reply string
     """
+    env = os.environ.copy()
+    if platform_keys:
+        env.update(platform_keys)
+
     workspace_server = MCPServerStdio(
-        params={"command": "python", "args": [SERVER_SCRIPT]},
+        params={"command": "python", "args": [SERVER_SCRIPT], "env": env},
         cache_tools_list=True,
         client_session_timeout_seconds=60,
     )
@@ -66,7 +72,7 @@ async def _run_agent_async(history: list[dict], user_message: str) -> str:
     return result.final_output or "I couldn't generate a response. Please try again."
 
 
-def run_agent(history: list[dict], user_message: str) -> str:
+def run_agent(history: list[dict], user_message: str, platform_keys: dict = None) -> str:
     """
     Synchronous wrapper — Django views call this.
     Runs the async agent in a new event loop.
@@ -74,7 +80,14 @@ def run_agent(history: list[dict], user_message: str) -> str:
     try:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        result = loop.run_until_complete(_run_agent_async(history, user_message))
+        
+        # Patch os.environ for the duration of the agent run in this thread
+        if platform_keys:
+            with patch.dict(os.environ, platform_keys):
+                result = loop.run_until_complete(_run_agent_async(history, user_message, platform_keys))
+        else:
+            result = loop.run_until_complete(_run_agent_async(history, user_message, platform_keys))
+        
         return result
     except Exception as e:
         return f"Agent error: {str(e)[:300]}"

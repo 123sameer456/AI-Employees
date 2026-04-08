@@ -5,6 +5,14 @@ const API = axios.create({
   withCredentials: true,
 });
 
+API.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) {
+    config.headers.Authorization = `Token ${token}`;
+  }
+  return config;
+});
+
 // chat_key format: "employee_3" or "team_1"
 export const getMessages = (chatKey) =>
   API.get(`/chat/${chatKey}/messages/`);

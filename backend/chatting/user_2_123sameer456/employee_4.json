@@ -1,0 +1,50 @@
+[
+  {
+    "id": 1,
+    "sender": "user",
+    "text": "Hey! Can you help me draft a project proposal?",
+    "ts": 1775674746286
+  },
+  {
+    "id": 2,
+    "sender": "ai",
+    "text": "Of course! I'd be happy to help. What's the project about?",
+    "ts": 1775674756286
+  },
+  {
+    "id": 3,
+    "sender": "user",
+    "text": "It's about automating our customer onboarding workflow.",
+    "ts": 1775674766286
+  },
+  {
+    "id": 4,
+    "sender": "ai",
+    "text": "Great initiative! I'll prepare a structured proposal covering scope, timeline, and deliverables.",
+    "ts": 1775674776286
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "text": "this is sameer . who are you?",
+    "ts": 1775675370763
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "Hi Sameer! I'm your AI assistant here to help with tasks like drafting proposals, answering questions, and more. How can I assist you today?",
+    "ts": 1775675383491
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "text": "what was my name?",
+    "ts": 1775675393126
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "Your name is Sameer. How can I assist you further?",
+    "ts": 1775675401744
+  }
+]

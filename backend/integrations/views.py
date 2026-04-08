@@ -7,7 +7,12 @@ from .models import Integration, AIEmployee, AITeam, TeamResource
 from .serializers import (
     IntegrationSerializer, AIEmployeeSerializer,
     AITeamSerializer, TeamResourceSerializer,
+    RegisterSerializer, UserSerializer, UserProfileSerializer
 )
+from rest_framework import generics, permissions
+from rest_framework.authtoken.models import Token
+from django.contrib.auth import authenticate
+from .models import UserProfile
 
 
 class IntegrationViewSet(viewsets.ModelViewSet):
@@ -147,3 +152,48 @@ class AITeamViewSet(viewsets.ModelViewSet):
             return Response(status=status.HTTP_204_NO_CONTENT)
         except TeamResource.DoesNotExist:
             return Response({'error': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
+
+
+# --- Auth & Profile ---
+
+class RegisterAPI(generics.GenericAPIView):
+    serializer_class = RegisterSerializer
+    permission_classes = [permissions.AllowAny]
+    parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        token, created = Token.objects.get_or_create(user=user)
+        return Response({
+            "user": UserSerializer(user, context=self.get_serializer_context()).data,
+            "token": token.key
+        }, status=status.HTTP_201_CREATED)
+
+
+class LoginAPI(generics.GenericAPIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        username = request.data.get('username')
+        password = request.data.get('password')
+        user = authenticate(username=username, password=password)
+        if user:
+            token, created = Token.objects.get_or_create(user=user)
+            return Response({
+                "user": UserSerializer(user, context=self.get_serializer_context()).data,
+                "token": token.key
+            })
+        return Response({"error": "Invalid Credentials"}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class UserProfileAPI(generics.RetrieveUpdateAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = UserProfileSerializer
+    parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
+
+    def get_object(self):
+        profile, created = UserProfile.objects.get_or_create(user=self.request.user)
+        return profile
+

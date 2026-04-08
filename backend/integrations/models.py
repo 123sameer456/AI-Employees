@@ -1,4 +1,5 @@
 from django.db import models
+from django.contrib.auth.models import User
 
 
 class Integration(models.Model):
@@ -119,3 +120,15 @@ class TeamResource(models.Model):
 
     def __str__(self):
         return f"{self.team.name} — {self.name or self.url or 'file'}"
+
+
+class UserProfile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
+    agency_logo = models.ImageField(upload_to='agency_logos/', blank=True, null=True)
+    platform_keys = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        db_table = 'user_profiles'
+
+    def __str__(self):
+        return f"{self.user.username}'s Profile"

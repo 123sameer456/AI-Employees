@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "sender": "ai",
+    "text": "Hello! The Customer Success Squad team is ready. What would you like us to work on?",
+    "ts": 1775675724226
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "text": "how many members in the team",
+    "ts": 1775675746358
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "The team has 86 members. If you need more information or assistance, feel free to ask!",
+    "ts": 1775675768688
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "text": "could name them top 5?",
+    "ts": 1775675795737
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "I currently don't have access to the specific names of the top 5 members in the Customer Success Squad. If you have a specific platform or document where this information might be stored, please let me know!",
+    "ts": 1775675814541
+  }
+]
