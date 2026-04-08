@@ -3397,6 +3397,640 @@ def web_research_topic(topic: str, max_sources: int = 5) -> dict:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# SCHEDULING MODULE — Add this to your server.py
+# ══════════════════════════════════════════════════════════════════════════════
+#
+# STRATEGY:
+#   Facebook  → Native Graph API scheduling (published=false + scheduled_publish_time)
+#   Instagram → APScheduler background job (Meta has no native schedule param)
+#   LinkedIn  → APScheduler background job
+#   Threads   → APScheduler background job
+#
+# SETUP:
+#   pip install apscheduler
+#
+# HOW IT WORKS:
+#   - A JSON file (scheduled_posts.json) acts as a persistent job store.
+#   - On server start, APScheduler is initialised and all pending jobs are reloaded.
+#   - Each schedule_* tool writes a record to the JSON store and registers a job.
+#   - When the scheduled time arrives, the job calls the matching publish function
+#     and marks the record as "published" or "failed".
+#
+# USAGE (paste the whole block into server.py, after your existing imports):
+# ══════════════════════════════════════════════════════════════════════════════
+
+import json
+import time
+import threading
+import datetime as _dt
+from pathlib import Path
+
+# ── APScheduler (lazy import so server still starts if not installed) ─────────
+_scheduler = None
+_scheduler_lock = threading.Lock()
+SCHEDULE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scheduled_posts.json")
+
+
+def _load_schedule() -> list:
+    """Load all scheduled posts from the JSON store."""
+    if not os.path.exists(SCHEDULE_FILE):
+        return []
+    try:
+        with open(SCHEDULE_FILE) as f:
+            return json.load(f)
+    except Exception:
+        return []
+
+
+def _save_schedule(records: list) -> None:
+    """Persist the schedule store to disk."""
+    with open(SCHEDULE_FILE, "w") as f:
+        json.dump(records, f, indent=2, default=str)
+
+
+def _upsert_record(record: dict) -> None:
+    """Insert or update a record in the JSON store by job_id."""
+    records = _load_schedule()
+    existing = next((r for r in records if r["job_id"] == record["job_id"]), None)
+    if existing:
+        existing.update(record)
+    else:
+        records.append(record)
+    _save_schedule(records)
+
+
+def _mark_record(job_id: str, status: str, error: str = "") -> None:
+    """Update a record's status after execution."""
+    records = _load_schedule()
+    for r in records:
+        if r["job_id"] == job_id:
+            r["status"] = status
+            r["executed_at"] = _dt.datetime.utcnow().isoformat()
+            if error:
+                r["error"] = error
+    _save_schedule(records)
+
+
+def _get_scheduler():
+    """Return (and lazily initialise) the APScheduler instance."""
+    global _scheduler
+    with _scheduler_lock:
+        if _scheduler is None:
+            try:
+                from apscheduler.schedulers.background import BackgroundScheduler
+                _scheduler = BackgroundScheduler()
+                _scheduler.start()
+                _reload_pending_jobs()
+            except ImportError:
+                raise ImportError(
+                    "APScheduler is required for scheduling.\n"
+                    "Install it with:  pip install apscheduler"
+                )
+    return _scheduler
+
+
+def _reload_pending_jobs() -> None:
+    """On startup, re-register any pending jobs that haven't fired yet."""
+    records = _load_schedule()
+    now_ts = time.time()
+    for r in records:
+        if r.get("status") != "pending":
+            continue
+        fire_ts = r.get("scheduled_unix", 0)
+        if fire_ts <= now_ts:
+            # Overdue — run immediately
+            _dispatch_job(r["job_id"], r["platform"], r["payload"])
+        else:
+            fire_dt = _dt.datetime.utcfromtimestamp(fire_ts)
+            _schedule_apscheduler_job(r["job_id"], r["platform"], r["payload"], fire_dt)
+
+
+def _schedule_apscheduler_job(job_id: str, platform: str, payload: dict, fire_at: _dt.datetime) -> None:
+    """Register a one-shot APScheduler job."""
+    scheduler = _get_scheduler()
+    scheduler.add_job(
+        func=_dispatch_job,
+        trigger="date",
+        run_date=fire_at,
+        args=[job_id, platform, payload],
+        id=job_id,
+        replace_existing=True,
+        misfire_grace_time=300,  # fire up to 5 min late if server was down
+    )
+
+
+def _dispatch_job(job_id: str, platform: str, payload: dict) -> None:
+    """Called by APScheduler at the scheduled time — publishes the post."""
+    try:
+        if platform == "instagram":
+            _publish_ig(payload)
+        elif platform == "linkedin":
+            _publish_li(payload)
+        elif platform == "threads":
+            _publish_threads(payload)
+        # Facebook uses native scheduling — no dispatch needed
+        _mark_record(job_id, "published")
+    except Exception as exc:
+        _mark_record(job_id, "failed", error=str(exc))
+
+
+# ── Platform publish helpers (called by the dispatcher) ───────────────────────
+
+def _publish_ig(payload: dict) -> None:
+    media_type = payload.get("media_type", "IMAGE")
+    uid = INSTAGRAM_ACCOUNT_ID
+    if not uid:
+        raise ValueError("INSTAGRAM_ACCOUNT_ID not set.")
+    data = {"caption": payload.get("caption", "")}
+    if media_type == "IMAGE":
+        data["image_url"] = payload["image_url"]
+    elif media_type == "VIDEO":
+        data["video_url"] = payload["video_url"]
+        data["media_type"] = "REELS"
+    container = _meta_post(f"{uid}/media", data)
+    cid = container.get("id")
+    if not cid:
+        raise RuntimeError(f"IG container creation failed: {container}")
+    result = _meta_post(f"{uid}/media_publish", {"creation_id": cid})
+    if not result.get("id"):
+        raise RuntimeError(f"IG publish failed: {result}")
+
+
+def _publish_li(payload: dict) -> None:
+    author = _li_person_urn()
+    body = {
+        "author": payload.get("company_urn") or author,
+        "lifecycleState": "PUBLISHED",
+        "specificContent": {
+            "com.linkedin.ugc.ShareContent": {
+                "shareCommentary": {"text": payload["text"]},
+                "shareMediaCategory": "NONE",
+            }
+        },
+        "visibility": {
+            "com.linkedin.ugc.MemberNetworkVisibility": payload.get("visibility", "PUBLIC")
+        },
+    }
+    resp = _requests.post(LINKEDIN_UGC, headers=_li_headers(), json=body)
+    resp.raise_for_status()
+
+
+def _publish_threads(payload: dict) -> None:
+    uid = _threads_uid()
+    data = {"media_type": "TEXT", "text": payload["text"]}
+    if payload.get("reply_to_id"):
+        data["reply_to_id"] = payload["reply_to_id"]
+    container = _threads_post(f"{uid}/threads", data)
+    cid = container.get("id")
+    if not cid:
+        raise RuntimeError(f"Threads container failed: {container}")
+    result = _threads_post(f"{uid}/threads_publish", {"creation_id": cid})
+    if not result.get("id"):
+        raise RuntimeError(f"Threads publish failed: {result}")
+
+
+# ── Shared helpers ─────────────────────────────────────────────────────────────
+
+def _parse_schedule_time(scheduled_time: str) -> tuple[float, _dt.datetime]:
+    """
+    Accept either:
+      - ISO 8601 string:   "2025-08-01T14:30:00"  or  "2025-08-01T14:30:00Z"
+      - Unix timestamp:    "1753955400"
+    Returns (unix_ts, datetime_utc).
+    Must be at least 10 minutes in the future.
+    """
+    try:
+        ts = float(scheduled_time)
+        dt_utc = _dt.datetime.utcfromtimestamp(ts)
+    except ValueError:
+        s = scheduled_time.replace("Z", "+00:00")
+        try:
+            dt = _dt.datetime.fromisoformat(s)
+        except Exception:
+            raise ValueError(
+                f"Cannot parse scheduled_time '{scheduled_time}'. "
+                "Use ISO 8601 (e.g. '2025-08-01T14:30:00Z') or a Unix timestamp."
+            )
+        dt_utc = dt.astimezone(_dt.timezone.utc).replace(tzinfo=None)
+        ts = dt_utc.timestamp()
+
+    min_ts = time.time() + 600  # 10 minutes minimum
+    if ts < min_ts:
+        raise ValueError(
+            "scheduled_time must be at least 10 minutes in the future."
+        )
+    return ts, dt_utc
+
+
+def _new_job_id(platform: str) -> str:
+    import uuid
+    return f"{platform}_{uuid.uuid4().hex[:12]}"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# MCP TOOLS — SCHEDULING
+# ══════════════════════════════════════════════════════════════════════════════
+
+@mcp.tool()
+def fb_schedule_post(
+    message: str,
+    scheduled_time: str,
+    link: str = "",
+) -> dict:
+    """
+    Schedule a Facebook Page post using the native Graph API scheduler.
+
+    scheduled_time: ISO 8601 string or Unix timestamp (UTC).
+      e.g. "2025-08-01T09:00:00Z"  or  "1753948800"
+      Must be at least 10 minutes and at most 6 months in the future.
+    message: the text content of the post.
+    link: optional URL to attach.
+
+    Returns the Facebook post ID and scheduled time.
+    Note: Facebook handles the actual scheduling — no background process needed.
+    """
+    _check_meta_env()
+    unix_ts, dt_utc = _parse_schedule_time(scheduled_time)
+
+    data = {
+        "message":                message,
+        "published":              "false",
+        "scheduled_publish_time": int(unix_ts),
+    }
+    if link:
+        data["link"] = link
+
+    result = _meta_post(f"{META_PAGE_ID}/feed", data)
+    post_id = result.get("id", "")
+    if not post_id:
+        return {"error": "Facebook scheduling failed", "details": result}
+
+    return {
+        "scheduled":          True,
+        "platform":           "facebook",
+        "post_id":            post_id,
+        "scheduled_time_utc": dt_utc.isoformat() + "Z",
+        "message_preview":    message[:120] + "..." if len(message) > 120 else message,
+        "note":               "Stored natively in Facebook — visible in Page Publishing Tools.",
+    }
+
+
+@mcp.tool()
+def fb_list_scheduled_posts(max_results: int = 10) -> list:
+    """
+    List all scheduled (unpublished) posts on your Facebook Page.
+    """
+    _check_meta_env()
+    result = _meta_get(f"{META_PAGE_ID}/scheduled_posts", {
+        "fields": "id,message,scheduled_publish_time,created_time,permalink_url",
+        "limit": max_results,
+    })
+    posts = result.get("data", [])
+    output = []
+    for p in posts:
+        raw_ts = p.get("scheduled_publish_time")
+        scheduled_str = (
+            _dt.datetime.utcfromtimestamp(raw_ts).isoformat() + "Z"
+            if raw_ts else ""
+        )
+        output.append({
+            "post_id":            p.get("id", ""),
+            "message":            p.get("message", ""),
+            "scheduled_time_utc": scheduled_str,
+            "created_time":       p.get("created_time", ""),
+            "permalink":          p.get("permalink_url", ""),
+        })
+    return output
+
+
+@mcp.tool()
+def fb_cancel_scheduled_post(post_id: str) -> dict:
+    """
+    Cancel (delete) a scheduled Facebook Page post by its post ID.
+    Get post IDs from fb_list_scheduled_posts.
+    """
+    _check_meta_env()
+    result = _meta_delete(post_id)
+    return {
+        "cancelled": result.get("success", False),
+        "post_id":   post_id,
+        "platform":  "facebook",
+    }
+
+
+@mcp.tool()
+def ig_schedule_photo_post(
+    image_url: str,
+    scheduled_time: str,
+    caption: str = "",
+) -> dict:
+    """
+    Schedule an Instagram photo post.
+
+    image_url: publicly accessible URL of the image.
+    scheduled_time: ISO 8601 string or Unix timestamp (UTC).
+      e.g. "2025-08-01T09:00:00Z"  or  "1753948800"
+      Must be at least 10 minutes in the future.
+    caption: post caption (hashtags supported).
+
+    Uses an in-process APScheduler job (requires: pip install apscheduler).
+    The server must stay running until the post fires.
+    """
+    unix_ts, dt_utc = _parse_schedule_time(scheduled_time)
+    job_id = _new_job_id("instagram")
+    payload = {
+        "media_type": "IMAGE",
+        "image_url":  image_url,
+        "caption":    caption,
+    }
+    record = {
+        "job_id":          job_id,
+        "platform":        "instagram",
+        "type":            "photo",
+        "payload":         payload,
+        "scheduled_unix":  unix_ts,
+        "scheduled_utc":   dt_utc.isoformat() + "Z",
+        "status":          "pending",
+        "created_at":      _dt.datetime.utcnow().isoformat(),
+    }
+    _upsert_record(record)
+    _schedule_apscheduler_job(job_id, "instagram", payload, dt_utc)
+    return {
+        "scheduled":          True,
+        "platform":           "instagram",
+        "job_id":             job_id,
+        "scheduled_time_utc": dt_utc.isoformat() + "Z",
+        "image_url":          image_url,
+        "caption_preview":    caption[:80] + "..." if len(caption) > 80 else caption,
+    }
+
+
+@mcp.tool()
+def ig_schedule_video_post(
+    video_url: str,
+    scheduled_time: str,
+    caption: str = "",
+) -> dict:
+    """
+    Schedule an Instagram Reel/video post.
+
+    video_url: publicly accessible URL of the video (mp4).
+    scheduled_time: ISO 8601 string or Unix timestamp (UTC).
+    caption: post caption.
+    """
+    unix_ts, dt_utc = _parse_schedule_time(scheduled_time)
+    job_id = _new_job_id("instagram")
+    payload = {
+        "media_type": "VIDEO",
+        "video_url":  video_url,
+        "caption":    caption,
+    }
+    record = {
+        "job_id":         job_id,
+        "platform":       "instagram",
+        "type":           "video",
+        "payload":        payload,
+        "scheduled_unix": unix_ts,
+        "scheduled_utc":  dt_utc.isoformat() + "Z",
+        "status":         "pending",
+        "created_at":     _dt.datetime.utcnow().isoformat(),
+    }
+    _upsert_record(record)
+    _schedule_apscheduler_job(job_id, "instagram", payload, dt_utc)
+    return {
+        "scheduled":          True,
+        "platform":           "instagram",
+        "job_id":             job_id,
+        "scheduled_time_utc": dt_utc.isoformat() + "Z",
+        "video_url":          video_url,
+        "caption_preview":    caption[:80] + "..." if len(caption) > 80 else caption,
+    }
+
+
+@mcp.tool()
+def linkedin_schedule_post(
+    text: str,
+    scheduled_time: str,
+    visibility: str = "PUBLIC",
+    company_urn: str = "",
+) -> dict:
+    """
+    Schedule a LinkedIn post (personal profile or company page).
+
+    text: the content of the post.
+    scheduled_time: ISO 8601 string or Unix timestamp (UTC).
+      e.g. "2025-08-01T09:00:00Z"  or  "1753948800"
+      Must be at least 10 minutes in the future.
+    visibility: 'PUBLIC' or 'CONNECTIONS'.
+    company_urn: optional — post as a company page instead of personal profile.
+      Get URN from linkedin_get_company_pages() e.g. 'urn:li:organization:12345'.
+
+    Uses an in-process APScheduler job (requires: pip install apscheduler).
+    The server must stay running until the post fires.
+    """
+    unix_ts, dt_utc = _parse_schedule_time(scheduled_time)
+    job_id = _new_job_id("linkedin")
+    payload = {
+        "text":        text,
+        "visibility":  visibility,
+        "company_urn": company_urn,
+    }
+    record = {
+        "job_id":         job_id,
+        "platform":       "linkedin",
+        "type":           "text_post",
+        "payload":        payload,
+        "scheduled_unix": unix_ts,
+        "scheduled_utc":  dt_utc.isoformat() + "Z",
+        "status":         "pending",
+        "created_at":     _dt.datetime.utcnow().isoformat(),
+    }
+    _upsert_record(record)
+    _schedule_apscheduler_job(job_id, "linkedin", payload, dt_utc)
+    return {
+        "scheduled":          True,
+        "platform":           "linkedin",
+        "job_id":             job_id,
+        "scheduled_time_utc": dt_utc.isoformat() + "Z",
+        "visibility":         visibility,
+        "author":             company_urn if company_urn else "personal profile",
+        "text_preview":       text[:120] + "..." if len(text) > 120 else text,
+    }
+
+
+@mcp.tool()
+def threads_schedule_post(
+    text: str,
+    scheduled_time: str,
+    reply_to_id: str = "",
+) -> dict:
+    """
+    Schedule a Threads text post (or reply).
+
+    text: the content of the post (max 500 characters).
+    scheduled_time: ISO 8601 string or Unix timestamp (UTC).
+      e.g. "2025-08-01T09:00:00Z"  or  "1753948800"
+      Must be at least 10 minutes in the future.
+    reply_to_id: optional post ID to reply to instead of creating a new thread.
+
+    Uses an in-process APScheduler job (requires: pip install apscheduler).
+    The server must stay running until the post fires.
+    """
+    unix_ts, dt_utc = _parse_schedule_time(scheduled_time)
+    job_id = _new_job_id("threads")
+    payload = {
+        "text":        text,
+        "reply_to_id": reply_to_id,
+    }
+    record = {
+        "job_id":         job_id,
+        "platform":       "threads",
+        "type":           "reply" if reply_to_id else "post",
+        "payload":        payload,
+        "scheduled_unix": unix_ts,
+        "scheduled_utc":  dt_utc.isoformat() + "Z",
+        "status":         "pending",
+        "created_at":     _dt.datetime.utcnow().isoformat(),
+    }
+    _upsert_record(record)
+    _schedule_apscheduler_job(job_id, "threads", payload, dt_utc)
+    return {
+        "scheduled":          True,
+        "platform":           "threads",
+        "job_id":             job_id,
+        "scheduled_time_utc": dt_utc.isoformat() + "Z",
+        "text_preview":       text[:80] + "..." if len(text) > 80 else text,
+        "reply_to_id":        reply_to_id or None,
+    }
+
+
+@mcp.tool()
+def schedule_list_all(
+    platform: str = "all",
+    status: str = "all",
+) -> list:
+    """
+    List all scheduled posts across Instagram, LinkedIn, and Threads.
+    (Facebook scheduled posts are managed natively — use fb_list_scheduled_posts.)
+
+    platform: 'all', 'instagram', 'linkedin', or 'threads'
+    status:   'all', 'pending', 'published', or 'failed'
+    """
+    records = _load_schedule()
+    results = []
+    for r in records:
+        if platform != "all" and r.get("platform") != platform:
+            continue
+        if status != "all" and r.get("status") != status:
+            continue
+        results.append({
+            "job_id":             r.get("job_id"),
+            "platform":           r.get("platform"),
+            "type":               r.get("type"),
+            "status":             r.get("status"),
+            "scheduled_time_utc": r.get("scheduled_utc"),
+            "created_at":         r.get("created_at"),
+            "executed_at":        r.get("executed_at", ""),
+            "error":              r.get("error", ""),
+            "preview":            (
+                r.get("payload", {}).get("text", "")
+                or r.get("payload", {}).get("caption", "")
+                or r.get("payload", {}).get("image_url", "")
+            )[:100],
+        })
+    # Sort by scheduled time ascending
+    results.sort(key=lambda x: x.get("scheduled_time_utc", ""))
+    return results
+
+
+@mcp.tool()
+def schedule_cancel(job_id: str) -> dict:
+    """
+    Cancel a pending scheduled post for Instagram, LinkedIn, or Threads.
+    Get job_id from schedule_list_all or from the response of any schedule_* tool.
+    (For Facebook, use fb_cancel_scheduled_post instead.)
+    """
+    records = _load_schedule()
+    record = next((r for r in records if r["job_id"] == job_id), None)
+    if not record:
+        return {"error": f"No scheduled post found with job_id '{job_id}'"}
+    if record.get("status") != "pending":
+        return {
+            "error": f"Post has status '{record.get('status')}' — only pending jobs can be cancelled.",
+            "job_id": job_id,
+        }
+    # Remove from APScheduler
+    try:
+        sched = _get_scheduler()
+        sched.remove_job(job_id)
+    except Exception:
+        pass  # Job may have already fired
+    # Update record
+    record["status"] = "cancelled"
+    record["cancelled_at"] = _dt.datetime.utcnow().isoformat()
+    _save_schedule(records)
+    return {
+        "cancelled": True,
+        "job_id":    job_id,
+        "platform":  record.get("platform"),
+    }
+
+
+@mcp.tool()
+def schedule_reschedule(job_id: str, new_scheduled_time: str) -> dict:
+    """
+    Reschedule a pending post to a new time.
+    Get job_id from schedule_list_all.
+    new_scheduled_time: ISO 8601 string or Unix timestamp (UTC).
+
+    Note: For Facebook posts, delete and recreate instead — use
+    fb_cancel_scheduled_post then fb_schedule_post.
+    """
+    records = _load_schedule()
+    record = next((r for r in records if r["job_id"] == job_id), None)
+    if not record:
+        return {"error": f"No scheduled post found with job_id '{job_id}'"}
+    if record.get("status") != "pending":
+        return {
+            "error": f"Only pending posts can be rescheduled (current status: '{record.get('status')}').",
+            "job_id": job_id,
+        }
+    unix_ts, dt_utc = _parse_schedule_time(new_scheduled_time)
+
+    # Remove old job and add a new one
+    try:
+        sched = _get_scheduler()
+        sched.remove_job(job_id)
+    except Exception:
+        pass
+    _schedule_apscheduler_job(job_id, record["platform"], record["payload"], dt_utc)
+
+    record["scheduled_unix"] = unix_ts
+    record["scheduled_utc"]  = dt_utc.isoformat() + "Z"
+    record["rescheduled_at"] = _dt.datetime.utcnow().isoformat()
+    _save_schedule(records)
+    return {
+        "rescheduled":        True,
+        "job_id":             job_id,
+        "platform":           record.get("platform"),
+        "new_scheduled_time": dt_utc.isoformat() + "Z",
+    }
+
+
+# ── Initialise APScheduler on module load (non-blocking) ─────────────────────
+# This ensures pending jobs from previous server runs are reloaded automatically.
+def _init_scheduler_background():
+    """Start APScheduler in a daemon thread so server.py startup isn't blocked."""
+    def _start():
+        try:
+            _get_scheduler()
+        except Exception as e:
+            print(f"[scheduler] Warning: APScheduler not available — {e}", flush=True)
+    t = threading.Thread(target=_start, daemon=True)
+    t.start()
+
+_init_scheduler_background()
+# ══════════════════════════════════════════════════════════════════════════════
 # ENTRY POINT
 # ══════════════════════════════════════════════════════════════════════════════
 
