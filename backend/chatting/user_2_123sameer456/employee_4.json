@@ -46,5 +46,31 @@
     "sender": "ai",
     "text": "Your name is Sameer. How can I assist you further?",
     "ts": 1775675401744
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "hi",
+    "ts": 1775761165454
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "Hi there! How can I help you today?",
+    "ts": 1775761189861
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "do research on internet about the ai automation trend in RevOps and make short newsletter on it and post it on linkedin",
+    "ts": 1775762728291
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "I've created a LinkedIn post about the AI automation trend in RevOps. Here's a preview:\n\n---\n\n🚀 **AI Automation in RevOps: A Game Changer!**\n\nThe landscape of Revenue Operations (RevOps) is rapidly evolving with the integration of AI automation. Here are some key insights:\n\n1. **Enhanced Forecasting**: Predictive AI analyzes deal progression and historical performance, improving forecasting accuracy.\n2. **Streamlined Workflows**: AI connects data and automates routine tasks, allowing teams to focus on strategic initiatives.\n3. **Integrated Systems**: AI tools are unifying previously siloed workflows, creating a cohesive revenue operating system.\n\nAs we move towards 2026, 96% of revenue leaders anticipate using AI in their operations. The future is here, and it’s automated!\n\nFor more insights, check out this article: [AI in RevOps: How Automation Elevates Accuracy, Efficiency, and Growth](https://www.xactlycorp.com/blog/artificial-intelligence/ai-revops-how-automation-elevates-accuracy-efficiency-and-growth)\n\n#RevOps #AI #Automation #BusinessGrowth\n\n---\n\nYou can view the post [here](https://www.linkedin.com/feed/update/urn:li:share:7448088798900690944). Let me know if you need any changes!",
+    "ts": 1775762755562
   }
 ]

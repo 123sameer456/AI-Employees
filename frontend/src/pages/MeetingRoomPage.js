@@ -3,7 +3,7 @@ import { getEmployees } from '../api/employees';
 import { getTeams } from '../api/teams';
 import EmployeeModal from '../components/EmployeeModal';
 import TeamModal from '../components/TeamModal';
-import { getMessages, saveMessages as saveMessagesAPI, askAgent } from '../api/chat';
+import { getMessages, saveMessages as saveMessagesAPI, askAgent, askTeamAgent } from '../api/chat';
 import ReactMarkdown from 'react-markdown';
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -187,14 +187,55 @@ function MentionInput({ value, onChange, onSend, members }) {
   );
 }
 
+// ─── Team Chat: deterministic color per employee name ────────────────────────
+const EMPLOYEE_COLORS = [
+  '#6C7FD8', '#5ECFB1', '#F5A623', '#E84C3D', '#9B59B6',
+  '#1ABC9C', '#E67E22', '#2980B9', '#27AE60', '#C0392B',
+];
+function getEmployeeColor(name) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  return EMPLOYEE_COLORS[Math.abs(hash) % EMPLOYEE_COLORS.length];
+}
+
+// ─── Verbose Message Bubble (TL trace / orchestration steps) ──────────────────
+function VerboseMessage({ msg }) {
+  const [expanded, setExpanded] = useState(true);
+  return (
+    <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'flex-start', padding: '0 0.25rem' }}>
+      <div style={{ fontSize: '0.85rem', marginTop: 2, flexShrink: 0 }}>⚙️</div>
+      <div
+        style={{
+          flex: 1, background: 'rgba(108,127,216,0.07)',
+          border: '1px dashed rgba(108,127,216,0.3)', borderRadius: 8,
+          padding: '0.35rem 0.6rem', fontSize: '0.75rem',
+          color: '#6C7FD8', lineHeight: 1.4,
+          cursor: 'pointer', userSelect: 'none',
+        }}
+        onClick={() => setExpanded(e => !e)}
+      >
+        <span style={{ fontWeight: 700, marginRight: '0.3rem' }}>{msg.sender_name}:</span>
+        {expanded ? msg.text : msg.text.slice(0, 80) + (msg.text.length > 80 ? '…' : '')}
+        <span style={{ marginLeft: '0.4rem', opacity: 0.5, fontSize: '0.65rem' }}>{expanded ? '▲ collapse' : '▼ expand'}</span>
+      </div>
+    </div>
+  );
+}
+
 // ─── Single Chat Window ───────────────────────────────────────────────────────
 
 function ChatWindow({ chat, onClose, onOpenDetail, index, isFullscreen, onToggleFullscreen }) {
   const { type, data } = chat;
   const chatKey = getChatKey(type, data.id);
+  const isTeam = type === 'team';
+  const members = isTeam ? (data.members_detail || []) : [];
+  const teamLead = isTeam ? data.team_lead_detail : null;
 
   const [messages, setMessages] = useState([]);
   const [loadingMsgs, setLoadingMsgs] = useState(true);
+  // Team-specific state
+  const [teamMode, setTeamMode] = useState('mention'); // 'mention' | 'autonomous'
+  const [teamLoading, setTeamLoading] = useState(false);
 
   // Load messages from server JSON file on mount
   useEffect(() => {
@@ -204,12 +245,14 @@ function ChatWindow({ chat, onClose, onOpenDetail, index, isFullscreen, onToggle
         if (data.length > 0) {
           setMessages(data);
         } else {
-          // Seed mock messages first time
+          // Seed welcome message first time
           const now = Date.now();
-          const mock = type === 'employee' ? [
-            { id: 1, sender: 'ai', text: `Hello! I'm ${data.name || chat.data.name}. How can I assist you today?`, ts: now },
+          const teamName = chat.data.name;
+          const tlName = chat.data.team_lead_detail?.name || 'Team Lead';
+          const mock = isTeam ? [
+            { id: 1, sender: 'ai', sender_name: tlName, sender_type: 'employee', text: `Hello! The ${teamName} team is ready. You can @mention a team member or switch to Autonomous Mode so the Team Lead can take charge.`, is_verbose: false, ts: now },
           ] : [
-            { id: 1, sender: 'ai', text: `Hello! The ${data.name || chat.data.name} team is ready. What would you like us to work on?`, ts: now },
+            { id: 1, sender: 'ai', text: `Hello! I'm ${chat.data.name}. How can I assist you today?`, ts: now },
           ];
           setMessages(mock);
           saveMessagesAPI(chatKey, mock).catch(() => {});
@@ -234,40 +277,94 @@ function ChatWindow({ chat, onClose, onOpenDetail, index, isFullscreen, onToggle
     const text = input.trim();
     if (!text) return;
 
-    const userMsg = { id: nextId.current++, sender: 'user', text, ts: Date.now() };
+    const userMsg = {
+      id: nextId.current++, sender: 'user', sender_type: 'user',
+      text, ts: Date.now(),
+    };
     const updated = [...messages, userMsg];
     setMessages(updated);
     saveMessagesAPI(chatKey, updated).catch(() => {});
     setInput('');
-    setTyping(true);
 
-    // Build history for agent (last 10 messages, converted to {role, content})
+    // Build conversation history (last 10 messages)
     const history = messages.slice(-10).map((m) => ({
       role: m.sender === 'user' ? 'user' : 'assistant',
       content: m.text,
     }));
 
-    try {
-      const res = await askAgent(chatKey, text, history);
-      const replyText = res.data.reply;
-      const aiMsg = { id: nextId.current++, sender: 'ai', text: replyText, ts: Date.now() };
-      const withReply = [...updated, aiMsg];
-      setMessages(withReply);
-      saveMessagesAPI(chatKey, withReply).catch(() => {});
-    } catch (err) {
-      const errMsg = {
-        id: nextId.current++,
-        sender: 'ai',
-        text: 'Sorry, I encountered an error. Please try again.',
-        ts: Date.now(),
-      };
-      const withErr = [...updated, errMsg];
-      setMessages(withErr);
-      saveMessagesAPI(chatKey, withErr).catch(() => {});
-    } finally {
-      setTyping(false);
+    if (isTeam) {
+      // ── TEAM CHAT ──────────────────────────────────────────────────────────
+      setTeamLoading(true);
+      try {
+        // Parse @mentions against team member names
+        let mentionedIds = [];
+        if (teamMode === 'mention') {
+          const mentionRegex = /@(\w[\w\s]*)/g;
+          const mentionMatches = [...text.matchAll(mentionRegex)].map(m => m[1].trim().toLowerCase());
+          const allMemberOptions = [
+            ...members,
+            ...(teamLead ? [teamLead] : []),
+          ];
+          mentionedIds = allMemberOptions
+            .filter(m => mentionMatches.some(mention =>
+              m.name.toLowerCase().startsWith(mention) ||
+              m.name.toLowerCase().includes(mention)
+            ))
+            .map(m => m.id);
+        }
+
+        const res = await askTeamAgent(
+          chatKey,
+          text,
+          history,
+          mentionedIds.length === 0 ? 'autonomous' : teamMode,
+          mentionedIds,
+          data.id,
+        );
+
+        const aiMessages = res.data.messages || [];
+        // Assign IDs
+        const stamped = aiMessages.map(m => ({ ...m, id: nextId.current++ }));
+        const withReplies = [...updated, ...stamped];
+        setMessages(withReplies);
+        saveMessagesAPI(chatKey, withReplies).catch(() => {});
+      } catch (err) {
+        const errMsg = {
+          id: nextId.current++, sender: 'ai', sender_type: 'employee',
+          sender_name: 'System',
+          text: 'Sorry, the team encountered an error. Please try again.',
+          is_verbose: false, ts: Date.now(),
+        };
+        const withErr = [...updated, errMsg];
+        setMessages(withErr);
+        saveMessagesAPI(chatKey, withErr).catch(() => {});
+      } finally {
+        setTeamLoading(false);
+      }
+    } else {
+      // ── INDIVIDUAL EMPLOYEE CHAT ───────────────────────────────────────────
+      setTyping(true);
+      try {
+        const res = await askAgent(chatKey, text, history);
+        const replyText = res.data.reply;
+        const aiMsg = { id: nextId.current++, sender: 'ai', text: replyText, ts: Date.now() };
+        const withReply = [...updated, aiMsg];
+        setMessages(withReply);
+        saveMessagesAPI(chatKey, withReply).catch(() => {});
+      } catch (err) {
+        const errMsg = {
+          id: nextId.current++, sender: 'ai',
+          text: 'Sorry, I encountered an error. Please try again.',
+          ts: Date.now(),
+        };
+        const withErr = [...updated, errMsg];
+        setMessages(withErr);
+        saveMessagesAPI(chatKey, withErr).catch(() => {});
+      } finally {
+        setTyping(false);
+      }
     }
-  }, [input, messages, chatKey]);
+  }, [input, messages, chatKey, isTeam, teamMode, members, teamLead, data.id]);
 
 
   // Render text with @mentions highlighted
@@ -317,12 +414,12 @@ const renderText = (text, isUser) => {
   );
 };
 
+
   const photoUrl  = type === 'employee' ? data.photo_url : null;
   const name      = type === 'employee' ? data.name : data.name;
   const subtitle  = type === 'employee'
     ? `${POSITION_LABELS[data.position] || data.position} · ${data.job_title}`
     : `${data.member_count ?? data.members_detail?.length ?? 0} members · AI Team`;
-  const members   = type === 'team' ? (data.members_detail || []) : [];
 
   // Position chats side by side
   const rightOffset = 16 + index * (380 + 12);
@@ -410,6 +507,28 @@ const renderText = (text, isUser) => {
         </button>
       </div>
 
+      {/* Mode Toggle for Team Chats */}
+      {isTeam && (
+        <div style={{ display: 'flex', gap: '0.4rem', padding: '0.5rem 1rem 0.4rem', background: 'white', flexShrink: 0, borderBottom: '1px solid var(--color-border)', flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontSize: '0.72rem', color: 'var(--color-text)', fontWeight: 600 }}>Mode:</span>
+          {['mention', 'autonomous'].map(m => (
+            <button key={m} onClick={() => setTeamMode(m)} style={{
+              fontSize: '0.72rem', padding: '0.25rem 0.65rem', borderRadius: 20,
+              border: '1.5px solid',
+              borderColor: teamMode === m ? 'var(--color-primary)' : 'var(--color-border)',
+              background: teamMode === m ? 'var(--color-primary)' : 'transparent',
+              color: teamMode === m ? 'white' : 'var(--color-text)',
+              cursor: 'pointer', fontFamily: 'var(--font)', fontWeight: 600, transition: 'all 0.15s',
+            }}>
+              {m === 'mention' ? '💬 Mention' : '🤖 Autonomous'}
+            </button>
+          ))}
+          <span style={{ fontSize: '0.65rem', color: '#aab0cc', flex: 1 }}>
+            {teamMode === 'mention' ? '@mention a member → they respond' : 'Team Lead takes full control'}
+          </span>
+        </div>
+      )}
+
       {/* Messages */}
       <div style={{
         flex: 1, overflowY: 'auto', padding: '0.75rem 1rem',
@@ -417,66 +536,64 @@ const renderText = (text, isUser) => {
         background: '#F8F9FF',
       }}>
         {loadingMsgs ? (
-            <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-text)', fontSize: '0.82rem' }}>Loading messages…</div>
-          ) : messages.map((msg) => {
+          <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-text)', fontSize: '0.82rem' }}>Loading messages…</div>
+        ) : messages.map((msg) => {
           const isUser = msg.sender === 'user';
+          const isVerbose = msg.is_verbose === true;
+
+          // Verbose/trace message bubble (TL orchestration steps)
+          if (isVerbose) return <VerboseMessage key={msg.id} msg={msg} />;
+
+          // Team chat: render each employee message with their own color/avatar
+          if (isTeam && !isUser) {
+            const empName = msg.sender_name || 'AI';
+            const empColor = getEmployeeColor(empName);
+            const empPhoto = msg.photo_url || null;
+            return (
+              <div key={msg.id} style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-end', gap: '0.45rem' }}>
+                {empPhoto
+                  ? <img src={empPhoto} alt={empName} style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover', border: `2px solid ${empColor}`, flexShrink: 0 }} />
+                  : <div style={{ width: 28, height: 28, borderRadius: '50%', background: empColor, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', color: 'white', fontWeight: 700, flexShrink: 0, border: `2px solid ${empColor}` }}>{empName.charAt(0)}</div>
+                }
+                <div style={{ maxWidth: '72%' }}>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 700, color: empColor, marginBottom: '0.15rem', paddingLeft: '0.1rem' }}>{empName}</div>
+                  <div style={{ padding: '0.5rem 0.75rem', borderRadius: '14px 14px 14px 4px', background: 'white', color: 'var(--color-strong)', fontSize: '0.875rem', lineHeight: 1.5, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', border: `1px solid ${empColor}33`, borderLeft: `3px solid ${empColor}`, wordBreak: 'break-word' }}>
+                    {renderText(msg.text, false)}
+                  </div>
+                  <div style={{ fontSize: '0.68rem', color: '#aab0cc', marginTop: '0.2rem' }}>{formatTime(msg.ts)}</div>
+                </div>
+              </div>
+            );
+          }
+
+          // Standard bubble (user or individual employee)
           return (
-            <div key={msg.id} style={{
-              display: 'flex',
-              flexDirection: isUser ? 'row-reverse' : 'row',
-              alignItems: 'flex-end',
-              gap: '0.45rem',
-            }}>
-              {/* Avatar for AI */}
-              {!isUser && (
-                type === 'employee'
-                  ? <Avatar src={photoUrl} name={name} size={26} />
-                  : <div style={{ width: 26, height: 26, borderRadius: 8, background: 'var(--color-tab-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', flexShrink: 0 }}>👥</div>
+            <div key={msg.id} style={{ display: 'flex', flexDirection: isUser ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: '0.45rem' }}>
+              {!isUser && (type === 'employee'
+                ? <Avatar src={photoUrl} name={name} size={26} />
+                : <div style={{ width: 26, height: 26, borderRadius: 8, background: 'var(--color-tab-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', flexShrink: 0 }}>👥</div>
               )}
               <div style={{ maxWidth: '72%' }}>
-                <div style={{
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: isUser ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
-                  background: isUser
-                    ? 'linear-gradient(135deg, var(--color-primary), var(--color-primary-h))'
-                    : 'white',
-                  color: isUser ? 'white' : 'var(--color-strong)',
-                  fontSize: '0.875rem',
-                  lineHeight: 1.5,
-                  boxShadow: isUser
-                    ? '0 2px 8px rgba(108,127,216,0.25)'
-                    : '0 1px 4px rgba(0,0,0,0.08)',
-                  border: isUser ? 'none' : '1px solid var(--color-border)',
-                  wordBreak: 'break-word',
-                }}>
+                <div style={{ padding: '0.5rem 0.75rem', borderRadius: isUser ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: isUser ? 'linear-gradient(135deg, var(--color-primary), var(--color-primary-h))' : 'white', color: isUser ? 'white' : 'var(--color-strong)', fontSize: '0.875rem', lineHeight: 1.5, boxShadow: isUser ? '0 2px 8px rgba(108,127,216,0.25)' : '0 1px 4px rgba(0,0,0,0.08)', border: isUser ? 'none' : '1px solid var(--color-border)', wordBreak: 'break-word' }}>
                   {renderText(msg.text, isUser)}
                 </div>
-                <div style={{
-                  fontSize: '0.68rem', color: '#aab0cc', marginTop: '0.2rem',
-                  textAlign: isUser ? 'right' : 'left',
-                }}>
-                  {formatTime(msg.ts)}
-                </div>
+                <div style={{ fontSize: '0.68rem', color: '#aab0cc', marginTop: '0.2rem', textAlign: isUser ? 'right' : 'left' }}>{formatTime(msg.ts)}</div>
               </div>
             </div>
           );
         })}
 
-        {/* Typing indicator */}
-        {typing && (
+        {/* Typing / Team Loading indicator */}
+        {(typing || teamLoading) && (
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.45rem' }}>
-            {type === 'employee'
-              ? <Avatar src={photoUrl} name={name} size={26} />
-              : <div style={{ width: 26, height: 26, borderRadius: 8, background: 'var(--color-tab-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem' }}>👥</div>
+            {isTeam
+              ? <div style={{ width: 26, height: 26, borderRadius: 8, background: 'linear-gradient(135deg, var(--color-heading), var(--color-primary))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem' }}>🤖</div>
+              : (type === 'employee' ? <Avatar src={photoUrl} name={name} size={26} /> : <div style={{ width: 26, height: 26, borderRadius: 8, background: 'var(--color-tab-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem' }}>👥</div>)
             }
             <div style={{ padding: '0.5rem 0.8rem', borderRadius: '14px 14px 14px 4px', background: 'white', border: '1px solid var(--color-border)', display: 'flex', gap: '0.3rem', alignItems: 'center' }}>
+              {teamLoading && <span style={{ fontSize: '0.72rem', color: 'var(--color-primary)', fontWeight: 600, marginRight: '0.25rem' }}>Team Lead orchestrating</span>}
               {[0, 1, 2].map((i) => (
-                <div key={i} style={{
-                  width: 6, height: 6, borderRadius: '50%',
-                  background: 'var(--color-primary)', opacity: 0.5,
-                  animation: `typingDot 1.2s ease infinite`,
-                  animationDelay: `${i * 0.2}s`,
-                }} />
+                <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--color-primary)', opacity: 0.5, animation: `typingDot 1.2s ease infinite`, animationDelay: `${i * 0.2}s` }} />
               ))}
             </div>
           </div>

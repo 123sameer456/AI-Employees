@@ -34,5 +34,281 @@
     "sender": "ai",
     "text": "I'm your AI assistant, here to help with tasks like scheduling, documentation, research, and more. I can assist with tools like Google Workspace, Slack, and web searches to streamline your workflow. How can I assist you today?",
     "ts": 1775675394436
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "hi",
+    "ts": 1775761202138
+  },
+  {
+    "id": 11,
+    "sender": "verbose",
+    "sender_name": "Sameer Khan",
+    "sender_type": "verbose",
+    "text": "🚀 @Sameer Khan is analyzing the request and planning task delegation...",
+    "is_verbose": true,
+    "is_system": true,
+    "ts": 1775761202183
+  },
+  {
+    "id": 12,
+    "sender": "employee_2",
+    "sender_name": "Sameer Khan",
+    "sender_type": "employee",
+    "employee_id": 2,
+    "photo_url": "http://127.0.0.1:8000/media/employee_photos/sameer.jpg",
+    "text": "Hello! How can I assist you today?",
+    "is_verbose": false,
+    "ts": 1775761204940
+  },
+  {
+    "id": 13,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "please assign task of do research on internet about the ai automation trend in RevOps and make short newsletter on it and post it on linkedin",
+    "ts": 1775761305391
+  },
+  {
+    "id": 14,
+    "sender": "ai",
+    "sender_type": "employee",
+    "sender_name": "System",
+    "text": "Sorry, the team encountered an error. Please try again.",
+    "is_verbose": false,
+    "ts": 1775761467746
+  },
+  {
+    "id": 15,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "hi @Mark Henry what you can do for me?",
+    "ts": 1775761570362
+  },
+  {
+    "id": 16,
+    "sender": "verbose",
+    "sender_name": "Sameer Khan",
+    "sender_type": "verbose",
+    "text": "🚀 @Sameer Khan is analyzing the request and planning task delegation...",
+    "is_verbose": true,
+    "is_system": true,
+    "ts": 1775761570401
+  },
+  {
+    "id": 17,
+    "sender": "employee_2",
+    "sender_name": "Sameer Khan",
+    "sender_type": "employee",
+    "employee_id": 2,
+    "photo_url": "http://127.0.0.1:8000/media/employee_photos/sameer.jpg",
+    "text": "Hi! I specialize in cold outreach, primarily through Instagram and LinkedIn. I can help you connect with potential clients, create outreach strategies, and manage communications on those platforms. How can I assist you today?",
+    "is_verbose": false,
+    "ts": 1775761595820
+  },
+  {
+    "id": 18,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "hi @Mark Henry",
+    "ts": 1775761740980
+  },
+  {
+    "id": 19,
+    "sender": "verbose",
+    "sender_name": "Mark Henry",
+    "sender_type": "verbose",
+    "text": "📩 @Mark Henry received the request and is now working on it...",
+    "is_verbose": true,
+    "is_system": true,
+    "ts": 1775761741006
+  },
+  {
+    "id": 20,
+    "sender": "employee_4",
+    "sender_name": "Mark Henry",
+    "sender_type": "employee",
+    "employee_id": 4,
+    "photo_url": "http://127.0.0.1:8000/media/employee_photos/office_boy.jpg",
+    "text": "I encountered an error while working on this task: FilteredMCPServer.list_tools() takes 1 positional argument but 3 were given",
+    "is_verbose": false,
+    "ts": 1775761742865
+  },
+  {
+    "id": 21,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "hi @Camila Harper",
+    "ts": 1775761908174
+  },
+  {
+    "id": 22,
+    "sender": "verbose",
+    "sender_name": "Camila Harper",
+    "sender_type": "verbose",
+    "text": "📩 @Camila Harper received the request and is now working on it...",
+    "is_verbose": true,
+    "is_system": true,
+    "ts": 1775761908201
+  },
+  {
+    "id": 23,
+    "sender": "employee_3",
+    "sender_name": "Camila Harper",
+    "sender_type": "employee",
+    "employee_id": 3,
+    "photo_url": "http://127.0.0.1:8000/media/employee_photos/office_girl_1.avif",
+    "text": "I encountered an error while working on this task: FilteredMCPServer.list_tools() takes 1 positional argument but 3 were given",
+    "is_verbose": false,
+    "ts": 1775761910040
+  },
+  {
+    "id": 24,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "please assign task of do research on internet about the ai automation trend in RevOps and make short newsletter on it and post it on linkedin",
+    "ts": 1775762004490
+  },
+  {
+    "id": 25,
+    "sender": "verbose",
+    "sender_name": "Sameer Khan",
+    "sender_type": "verbose",
+    "text": "🚀 @Sameer Khan is analyzing the request and planning task delegation...",
+    "is_verbose": true,
+    "is_system": true,
+    "ts": 1775762004524
+  },
+  {
+    "id": 26,
+    "sender": "verbose",
+    "sender_name": "Sameer Khan",
+    "sender_type": "verbose",
+    "text": "🤖 @Sameer Khan → @Sameer Khan: \"Research AI automation trends in RevOps and create a short newsletter summarizing the findings.\"",
+    "is_verbose": true,
+    "is_system": false,
+    "ts": 1775762012621
+  },
+  {
+    "id": 27,
+    "sender": "verbose",
+    "sender_name": "Sameer Khan",
+    "sender_type": "verbose",
+    "text": "⚙️ @Sameer Khan is now working on the assigned task...",
+    "is_verbose": true,
+    "is_system": true,
+    "ts": 1775762012621
+  },
+  {
+    "id": 28,
+    "sender": "verbose",
+    "sender_name": "Sameer Khan",
+    "sender_type": "verbose",
+    "text": "🤖 @Sameer Khan → @Mark Henry: \"Prepare to post a short newsletter on LinkedIn about AI automation trends in RevOps once @Sameer Khan completes the rese...\"",
+    "is_verbose": true,
+    "is_system": false,
+    "ts": 1775762012621
+  },
+  {
+    "id": 29,
+    "sender": "verbose",
+    "sender_name": "Mark Henry",
+    "sender_type": "verbose",
+    "text": "⚙️ @Mark Henry is now working on the assigned task...",
+    "is_verbose": true,
+    "is_system": true,
+    "ts": 1775762012621
+  },
+  {
+    "id": 30,
+    "sender": "verbose",
+    "sender_name": "Sameer Khan",
+    "sender_type": "verbose",
+    "text": "❌ @Sameer Khan error: FilteredMCPServer.list_tools() takes 1 positional argument but 3 were given",
+    "is_verbose": true,
+    "is_system": false,
+    "ts": 1775762014470
+  },
+  {
+    "id": 31,
+    "sender": "verbose",
+    "sender_name": "Mark Henry",
+    "sender_type": "verbose",
+    "text": "❌ @Mark Henry error: FilteredMCPServer.list_tools() takes 1 positional argument but 3 were given",
+    "is_verbose": true,
+    "is_system": false,
+    "ts": 1775762014473
+  },
+  {
+    "id": 32,
+    "sender": "verbose",
+    "sender_name": "Sameer Khan",
+    "sender_type": "verbose",
+    "text": "🤖 @Sameer Khan → @Sameer Khan: \"Research AI automation trends in RevOps and create a short newsletter summarizing the findings.\"",
+    "is_verbose": true,
+    "is_system": false,
+    "ts": 1775762018795
+  },
+  {
+    "id": 33,
+    "sender": "verbose",
+    "sender_name": "Sameer Khan",
+    "sender_type": "verbose",
+    "text": "⚙️ @Sameer Khan is now working on the assigned task...",
+    "is_verbose": true,
+    "is_system": true,
+    "ts": 1775762018795
+  },
+  {
+    "id": 34,
+    "sender": "verbose",
+    "sender_name": "Sameer Khan",
+    "sender_type": "verbose",
+    "text": "🤖 @Sameer Khan → @Mark Henry: \"Prepare to post a short newsletter on LinkedIn about AI automation trends in RevOps once @Sameer Khan completes the rese...\"",
+    "is_verbose": true,
+    "is_system": false,
+    "ts": 1775762018796
+  },
+  {
+    "id": 35,
+    "sender": "verbose",
+    "sender_name": "Mark Henry",
+    "sender_type": "verbose",
+    "text": "⚙️ @Mark Henry is now working on the assigned task...",
+    "is_verbose": true,
+    "is_system": true,
+    "ts": 1775762018796
+  },
+  {
+    "id": 36,
+    "sender": "verbose",
+    "sender_name": "Mark Henry",
+    "sender_type": "verbose",
+    "text": "❌ @Mark Henry error: FilteredMCPServer.list_tools() takes 1 positional argument but 3 were given",
+    "is_verbose": true,
+    "is_system": false,
+    "ts": 1775762020673
+  },
+  {
+    "id": 37,
+    "sender": "verbose",
+    "sender_name": "Sameer Khan",
+    "sender_type": "verbose",
+    "text": "❌ @Sameer Khan error: FilteredMCPServer.list_tools() takes 1 positional argument but 3 were given",
+    "is_verbose": true,
+    "is_system": false,
+    "ts": 1775762020673
+  },
+  {
+    "id": 38,
+    "sender": "employee_2",
+    "sender_name": "Sameer Khan",
+    "sender_type": "employee",
+    "employee_id": 2,
+    "photo_url": "http://127.0.0.1:8000/media/employee_photos/sameer.jpg",
+    "text": "It appears I'm unable to assign tasks at the moment due to a technical issue. \n\nHere's the plan:\n\n1. **@Sameer Khan** will conduct the research on AI automation trends in RevOps and create a newsletter.\n2. **@Mark Henry** will prepare to post the newsletter on LinkedIn once it's ready.\n\nI'll keep trying to resolve the assignment issue. In the meantime, if you have any specific points or areas you'd like @Sameer to focus on in the research, please let me know!",
+    "is_verbose": false,
+    "ts": 1775762024452
   }
 ]

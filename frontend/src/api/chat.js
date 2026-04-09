@@ -23,3 +23,13 @@ export const saveMessages = (chatKey, messages) =>
 
 export const askAgent = (chatKey, message, history) =>
   API.post(`/chat/${chatKey}/agent-reply/`, { message, history });
+
+// Team Group Chat — sends to the multi-agent team orchestrator
+export const askTeamAgent = (chatKey, message, history, mode, mentionedEmployeeIds, teamId) =>
+  API.post(`/chat/${chatKey}/team-reply/`, {
+    message,
+    history,
+    mode,                          // "mention" | "autonomous"
+    mentioned_employee_ids: mentionedEmployeeIds,
+    team_id: teamId,
+  });
