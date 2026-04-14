@@ -14,7 +14,9 @@ os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
 
 
 # /////////////////////////////////////////////////////
+from agents import enable_verbose_stdout_logging
 
+enable_verbose_stdout_logging()
 import asyncio
 
 from agents import Agent, Runner
@@ -45,8 +47,8 @@ async def main() -> None:
        
     )
     print(result.final_output)
-    print(result.last_agent.name)
-    # print(result.to_input_list())
+    # print(result.last_agent.name)
+    # print(result.to_input_list)
 
 
 
