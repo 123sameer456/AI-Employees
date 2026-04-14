@@ -42,10 +42,12 @@ async def main() -> None:
     result = await Runner.run(
         triage_agent,
         "Who was the first president of the United States?",
-        debug=True
+       
     )
     print(result.final_output)
     print(result.last_agent.name)
+    # print(result.to_input_list())
+
 
 
 if __name__ == "__main__":
