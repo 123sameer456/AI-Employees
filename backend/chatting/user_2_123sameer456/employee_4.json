@@ -72,5 +72,31 @@
     "sender": "ai",
     "text": "I've created a LinkedIn post about the AI automation trend in RevOps. Here's a preview:\n\n---\n\n🚀 **AI Automation in RevOps: A Game Changer!**\n\nThe landscape of Revenue Operations (RevOps) is rapidly evolving with the integration of AI automation. Here are some key insights:\n\n1. **Enhanced Forecasting**: Predictive AI analyzes deal progression and historical performance, improving forecasting accuracy.\n2. **Streamlined Workflows**: AI connects data and automates routine tasks, allowing teams to focus on strategic initiatives.\n3. **Integrated Systems**: AI tools are unifying previously siloed workflows, creating a cohesive revenue operating system.\n\nAs we move towards 2026, 96% of revenue leaders anticipate using AI in their operations. The future is here, and it’s automated!\n\nFor more insights, check out this article: [AI in RevOps: How Automation Elevates Accuracy, Efficiency, and Growth](https://www.xactlycorp.com/blog/artificial-intelligence/ai-revops-how-automation-elevates-accuracy-efficiency-and-growth)\n\n#RevOps #AI #Automation #BusinessGrowth\n\n---\n\nYou can view the post [here](https://www.linkedin.com/feed/update/urn:li:share:7448088798900690944). Let me know if you need any changes!",
     "ts": 1775762755562
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "hi",
+    "ts": 1776691748265
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "Hi again! How can I assist you today?",
+    "ts": 1776691759331
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "who are you?",
+    "ts": 1776699277774
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "Agent error: FilteredMCPServer.list_tools() takes 1 positional argument but 3 were given",
+    "ts": 1776699283858
   }
 ]

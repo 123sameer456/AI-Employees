@@ -21,8 +21,15 @@ export const saveMessages = (chatKey, messages) =>
   API.post(`/chat/${chatKey}/messages/`, { messages });
 
 
-export const askAgent = (chatKey, message, history) =>
-  API.post(`/chat/${chatKey}/agent-reply/`, { message, history });
+// employeeId is the DB id of the AIEmployee — sent so the backend can build
+// a dynamic system prompt and filter MCP tools to only those the employee is
+// allowed to use.
+export const askAgent = (chatKey, message, history, employeeId) =>
+  API.post(`/chat/${chatKey}/agent-reply/`, {
+    message,
+    history,
+    ...(employeeId !== undefined && { employee_id: employeeId }),
+  });
 
 // Team Group Chat — sends to the multi-agent team orchestrator
 export const askTeamAgent = (chatKey, message, history, mode, mentionedEmployeeIds, teamId) =>

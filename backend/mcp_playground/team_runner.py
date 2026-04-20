@@ -16,61 +16,14 @@ from typing import Optional
 from unittest.mock import patch
 
 from agents import Agent, Runner, ModelSettings, function_tool
-from agents.mcp import MCPServerStdio
+
+try:
+    from mcp_playground.tool_utils import make_prefix_filter, get_tool_prefixes, INTEGRATION_TOOL_MAP
+except ImportError:
+    from tool_utils import make_prefix_filter, get_tool_prefixes, INTEGRATION_TOOL_MAP
 
 MODEL = "gpt-4o-mini"
 SERVER_SCRIPT = str(Path(__file__).parent / "server.py")
-
-# ── Integration heading keywords → MCP tool prefixes ─────────────────────────
-INTEGRATION_TOOL_MAP = {
-    "facebook":  ["fb_"],
-    "meta":      ["fb_", "ig_", "thread_"],
-    "instagram": ["ig_"],
-    "threads":   ["thread_"],
-    "thread":    ["thread_"],
-    "slack":     ["slack_"],
-    "linkedin":  ["linkedin_"],
-    "web":       ["web_"],
-    "search":    ["web_"],
-    "tavily":    ["web_"],
-    "dropbox":   ["dropbox_"],
-    "google":    ["sheets_", "docs_", "drive_", "gmail_", "calendar_"],
-    "gmail":     ["gmail_"],
-    "sheets":    ["sheets_"],
-    "drive":     ["drive_"],
-    "calendar":  ["calendar_"],
-    "docs":      ["docs_"],
-}
-
-
-def get_tool_prefixes(integration_headings: list) -> list:
-    """Map integration names (from DB) to tool prefixes active in server.py."""
-    prefixes = set()
-    for heading in integration_headings:
-        heading_lower = heading.lower()
-        for keyword, tool_prefixes in INTEGRATION_TOOL_MAP.items():
-            if keyword in heading_lower:
-                prefixes.update(tool_prefixes)
-    return list(prefixes)
-
-
-# ── Filtered MCP Server ───────────────────────────────────────────────────────
-
-class FilteredMCPServer(MCPServerStdio):
-    """MCP server that only exposes tools whose names start with allowed prefixes."""
-
-    def __init__(self, allowed_prefixes: list, **kwargs):
-        super().__init__(**kwargs)
-        self._allowed_prefixes = allowed_prefixes
-
-    async def list_tools(self):
-        all_tools = await super().list_tools()
-        if not self._allowed_prefixes:
-            return all_tools  # No filter = all tools (used for TL if needed)
-        return [
-            t for t in all_tools
-            if any(t.name.startswith(pfx) for pfx in self._allowed_prefixes)
-        ]
 
 
 # ── System Prompt Builders ────────────────────────────────────────────────────
@@ -158,11 +111,13 @@ async def _run_employee_async(
     env = os.environ.copy()
     env.update(platform_keys)
 
-    server = FilteredMCPServer(
-        allowed_prefixes=employee.get("tool_prefixes", []),
+    # Use the SDK-correct tool_filter pattern (see dynamic_tool_filtering.md).
+    # make_prefix_filter returns None when allowed_prefixes is empty → all tools visible.
+    server = MCPServerStdio(
         params={"command": "python", "args": [SERVER_SCRIPT], "env": env},
         cache_tools_list=True,
         client_session_timeout_seconds=60,
+        tool_filter=make_prefix_filter(employee.get("tool_prefixes", [])),
     )
 
     messages = list(history) + [{"role": "user", "content": task}]

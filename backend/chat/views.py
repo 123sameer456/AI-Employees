@@ -56,30 +56,64 @@ def messages(request, chat_key):
 @permission_classes([IsAuthenticated])
 def agent_reply(request, chat_key):
     """
-    POST { history: [{role, content}...], message: "user text" }
+    POST {
+        history: [{role, content}...],
+        message: "user text",
+        employee_id: <int>   # optional — ID of the AIEmployee being chatted with
+    }
     Returns { reply: "ai response text" }
-    Calls MCP agent and returns its response.
+
+    If employee_id is provided:
+      - Fetches the employee + its integrations from DB
+      - Builds a dynamic system prompt from name/title/JD/position/integrations
+      - Filters MCP tools to only those allowed by the employee's integrations
+    If employee_id is missing, falls back to the generic all-tools behavior.
     """
     try:
         body = json.loads(request.body)
         user_message = body.get('message', '').strip()
         history = body.get('history', [])
+        employee_id = body.get('employee_id')
 
         if not user_message:
             return JsonResponse({'error': 'message is required'}, status=400)
 
-        # Authenticate user from Token
+        # Get user platform keys
         platform_keys = getattr(request.user, 'profile', None)
-        if platform_keys:
-            platform_keys = platform_keys.platform_keys
-        else:
-            platform_keys = {}
+        platform_keys = platform_keys.platform_keys if platform_keys else {}
 
-        reply = run_agent(history, user_message, platform_keys)
+        # Build employee_data if an employee_id was supplied
+        employee_data = None
+        if employee_id:
+            try:
+                from integrations.models import AIEmployee
+                from mcp_playground.tool_utils import get_tool_prefixes
+
+                emp = AIEmployee.objects.prefetch_related('integrations').get(
+                    id=employee_id
+                )
+                integration_names = list(
+                    emp.integrations.values_list('heading', flat=True)
+                )
+                employee_data = {
+                    'id':               emp.id,
+                    'name':             emp.name,
+                    'job_title':        emp.job_title,
+                    'job_description':  emp.job_description,
+                    'position':         emp.position,
+                    'integration_names': integration_names,
+                    'tool_prefixes':    get_tool_prefixes(integration_names),
+                }
+            except Exception:
+                # If employee lookup fails for any reason, fall back to generic
+                employee_data = None
+
+        reply = run_agent(history, user_message, platform_keys, employee_data)
         return JsonResponse({'reply': reply})
 
     except Exception as e:
         return JsonResponse({'error': str(e)[:300]}, status=500)
+
 
 
 @api_view(["POST"])

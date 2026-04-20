@@ -345,7 +345,7 @@ function ChatWindow({ chat, onClose, onOpenDetail, index, isFullscreen, onToggle
       // ── INDIVIDUAL EMPLOYEE CHAT ───────────────────────────────────────────
       setTyping(true);
       try {
-        const res = await askAgent(chatKey, text, history);
+        const res = await askAgent(chatKey, text, history, data.id);
         const replyText = res.data.reply;
         const aiMsg = { id: nextId.current++, sender: 'ai', text: replyText, ts: Date.now() };
         const withReply = [...updated, aiMsg];
