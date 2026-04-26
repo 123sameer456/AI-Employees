@@ -93,7 +93,7 @@ def agent_reply(request, chat_key):
                     id=employee_id
                 )
                 integration_names = list(
-                    emp.integrations.values_list('heading', flat=True)
+                    emp.integrations.filter(status='active').values_list('heading', flat=True)
                 )
                 employee_data = {
                     'id':               emp.id,

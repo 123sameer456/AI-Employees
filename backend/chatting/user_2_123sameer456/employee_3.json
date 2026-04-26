@@ -22,5 +22,31 @@
     "sender": "ai",
     "text": "Great initiative! I'll prepare a structured proposal covering scope, timeline, and deliverables.",
     "ts": 1775675075395
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "who are you?",
+    "ts": 1777231690546
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "I'm Camila Harper, an AI Customer Support Specialist here to assist you with your inquiries and tasks related to our services. How can I help you today?",
+    "ts": 1777231699143
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "tell me about yourslef",
+    "ts": 1777231771960
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "I'm an AI designed to assist with customer support tasks, providing information and helping with various integrations like Instagram, LinkedIn, and Threads. My goal is to make your experience smoother by addressing your questions and needs efficiently. How can I assist you today?",
+    "ts": 1777231786450
   }
 ]

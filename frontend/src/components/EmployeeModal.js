@@ -86,17 +86,30 @@ export default function EmployeeModal({ employee, onClose, onRefresh, onNotify }
     if (!form.name?.trim()) return onNotify('Name is required.', 'error');
     setSaving(true);
     try {
-      const fd = new FormData();
-      fd.append('name',              form.name);
-      fd.append('job_title',         form.job_title);
-      fd.append('job_description',   form.job_description);
-      fd.append('position',          form.position);
-      fd.append('ai_model',          form.ai_model);
-      fd.append('employment_status', form.employment_status);
-      if (form.photo) fd.append('photo', form.photo);
-      (form.integration_ids || []).forEach((id) => fd.append('integration_ids', id));
+      let payload;
+      let isMultipart = false;
 
-      await updateEmployee(employee.id, fd);
+      if (form.photo instanceof File) {
+        payload = new FormData();
+        payload.append('name',              form.name);
+        payload.append('job_title',         form.job_title);
+        payload.append('job_description',   form.job_description);
+        payload.append('position',          form.position);
+        payload.append('ai_model',          form.ai_model);
+        payload.append('employment_status', form.employment_status);
+        payload.append('photo', form.photo);
+        if ((form.integration_ids || []).length === 0) {
+            payload.append('clear_integrations', 'true');
+        } else {
+            form.integration_ids.forEach((id) => payload.append('integration_ids', id));
+        }
+        isMultipart = true;
+      } else {
+        payload = { ...form, integration_ids: form.integration_ids || [] };
+        delete payload.photo;
+      }
+
+      await updateEmployee(employee.id, payload, isMultipart);
       onNotify('Employee updated successfully.');
       onRefresh();
       onClose();

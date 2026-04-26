@@ -236,6 +236,7 @@ function ChatWindow({ chat, onClose, onOpenDetail, index, isFullscreen, onToggle
   // Team-specific state
   const [teamMode, setTeamMode] = useState('mention'); // 'mention' | 'autonomous'
   const [teamLoading, setTeamLoading] = useState(false);
+  const [teamLoadingText, setTeamLoadingText] = useState('Team Lead orchestrating');
 
   // Load messages from server JSON file on mount
   useEffect(() => {
@@ -298,19 +299,31 @@ function ChatWindow({ chat, onClose, onOpenDetail, index, isFullscreen, onToggle
       try {
         // Parse @mentions against team member names
         let mentionedIds = [];
+        let mentionedNames = [];
         if (teamMode === 'mention') {
-          const mentionRegex = /@(\w[\w\s]*)/g;
-          const mentionMatches = [...text.matchAll(mentionRegex)].map(m => m[1].trim().toLowerCase());
           const allMemberOptions = [
             ...members,
             ...(teamLead ? [teamLead] : []),
           ];
-          mentionedIds = allMemberOptions
-            .filter(m => mentionMatches.some(mention =>
-              m.name.toLowerCase().startsWith(mention) ||
-              m.name.toLowerCase().includes(mention)
-            ))
-            .map(m => m.id);
+          const textLower = text.toLowerCase();
+          const mentionedMembers = allMemberOptions.filter(m => {
+            const nameLower = m.name.toLowerCase();
+            const firstNameLower = nameLower.split(' ')[0];
+            return textLower.includes(`@${nameLower}`) || textLower.includes(`@${firstNameLower}`);
+          });
+          mentionedIds = mentionedMembers.map(m => m.id);
+          mentionedNames = mentionedMembers.map(m => m.name);
+        }
+
+        const modeToRun = mentionedIds.length === 0 ? 'autonomous' : teamMode;
+        if (modeToRun === 'autonomous') {
+          setTeamLoadingText(teamMode === 'mention' ? `${teamLead ? teamLead.name : 'Team Lead'} is typing` : 'Team Lead orchestrating');
+        } else {
+          if (mentionedNames.length === 1) {
+            setTeamLoadingText(`${mentionedNames[0]} is typing`);
+          } else {
+            setTeamLoadingText(`${mentionedNames.join(', ')} are typing`);
+          }
         }
 
         const res = await askTeamAgent(
@@ -370,8 +383,30 @@ function ChatWindow({ chat, onClose, onOpenDetail, index, isFullscreen, onToggle
   // Render text with @mentions highlighted
 const renderText = (text, isUser) => {
   if (isUser) {
-    // User messages: just highlight @mentions, no markdown
-    const parts = text.split(/(@\w[\w\s]*)/g);
+    // User messages: highlight specific known mentions
+    const allMemberNames = [
+      ...members.map(m => m.name),
+      ...(teamLead ? [teamLead.name] : [])
+    ];
+    let parts = [text];
+    if (allMemberNames.length > 0) {
+      // Build a regex matching @FullName or @FirstName
+      const namesToMatch = [];
+      allMemberNames.forEach(name => {
+        namesToMatch.push(name);
+        if (name.includes(' ')) {
+          namesToMatch.push(name.split(' ')[0]);
+        }
+      });
+      // Sort by length descending so Full Name is matched before First Name
+      namesToMatch.sort((a, b) => b.length - a.length);
+      
+      const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const namesPattern = namesToMatch.map(escapeRegExp).join('|');
+      const mentionRegex = new RegExp(`(@(?:${namesPattern}))`, 'gi');
+      parts = text.split(mentionRegex);
+    }
+
     return parts.map((part, i) =>
       part.startsWith('@')
         ? <span key={i} style={{ color: 'rgba(255,255,255,0.9)', fontWeight: 700, background: 'rgba(255,255,255,0.2)', borderRadius: 4, padding: '0 2px' }}>{part}</span>
@@ -591,7 +626,7 @@ const renderText = (text, isUser) => {
               : (type === 'employee' ? <Avatar src={photoUrl} name={name} size={26} /> : <div style={{ width: 26, height: 26, borderRadius: 8, background: 'var(--color-tab-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem' }}>👥</div>)
             }
             <div style={{ padding: '0.5rem 0.8rem', borderRadius: '14px 14px 14px 4px', background: 'white', border: '1px solid var(--color-border)', display: 'flex', gap: '0.3rem', alignItems: 'center' }}>
-              {teamLoading && <span style={{ fontSize: '0.72rem', color: 'var(--color-primary)', fontWeight: 600, marginRight: '0.25rem' }}>Team Lead orchestrating</span>}
+              {teamLoading && <span style={{ fontSize: '0.72rem', color: 'var(--color-primary)', fontWeight: 600, marginRight: '0.25rem' }}>{teamLoadingText}</span>}
               {[0, 1, 2].map((i) => (
                 <div key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--color-primary)', opacity: 0.5, animation: `typingDot 1.2s ease infinite`, animationDelay: `${i * 0.2}s` }} />
               ))}
@@ -675,16 +710,48 @@ export default function MeetingRoomPage() {
   const [search, setSearch]       = useState('');
   const [detailTarget, setDetailTarget] = useState(null); // { type, data }
   const [fullscreenChat, setFullscreenChat] = useState(null); // chat key or null
+  const [toast, setToast] = useState(null);
+
+  const refreshData = useCallback(() => {
+    return Promise.all([getEmployees(), getTeams()])
+      .then(([empRes, teamRes]) => {
+        const emps = empRes.data.results ?? empRes.data;
+        const tms = teamRes.data.results ?? teamRes.data;
+        setEmployees(emps);
+        setTeams(tms);
+        
+        setOpenChats(prev => prev.map(chat => {
+          if (chat.type === 'employee') {
+            const fresh = emps.find(e => e.id === chat.data.id);
+            return fresh ? { ...chat, data: fresh } : chat;
+          } else {
+            const fresh = tms.find(t => t.id === chat.data.id);
+            return fresh ? { ...chat, data: fresh } : chat;
+          }
+        }));
+
+        setDetailTarget(prev => {
+          if (!prev) return prev;
+          if (prev.type === 'employee') {
+            const fresh = emps.find(e => e.id === prev.data.id);
+            return fresh ? { ...prev, data: fresh } : prev;
+          } else {
+            const fresh = tms.find(t => t.id === prev.data.id);
+            return fresh ? { ...prev, data: fresh } : prev;
+          }
+        });
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
-    Promise.all([getEmployees(), getTeams()])
-      .then(([empRes, teamRes]) => {
-        setEmployees(empRes.data.results ?? empRes.data);
-        setTeams(teamRes.data.results ?? teamRes.data);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+    refreshData().finally(() => setLoading(false));
+  }, [refreshData]);
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3000);
+  };
 
   const openChat = (type, data) => {
     const key = getChatKey(type, data.id);
@@ -916,17 +983,30 @@ export default function MeetingRoomPage() {
         <EmployeeModal
           employee={detailTarget.data}
           onClose={() => setDetailTarget(null)}
-          onRefresh={() => {}}
-          onNotify={() => {}}
+          onRefresh={refreshData}
+          onNotify={showToast}
         />
       )}
       {detailTarget?.type === 'team' && (
         <TeamModal
           team={detailTarget.data}
           onClose={() => setDetailTarget(null)}
-          onRefresh={() => {}}
-          onNotify={() => {}}
+          onRefresh={refreshData}
+          onNotify={showToast}
         />
+      )}
+
+      {/* ── Toast Notification ── */}
+      {toast && (
+        <div style={{
+          position: 'fixed', bottom: 30, left: '50%', transform: 'translateX(-50%)',
+          background: '#27AE60', color: 'white', padding: '0.75rem 1.5rem',
+          borderRadius: 8, fontSize: '0.9rem', fontWeight: 600,
+          boxShadow: '0 4px 12px rgba(39,174,96,0.3)', zIndex: 9999,
+          animation: 'slideUp 0.3s ease',
+        }}>
+          ✅ {toast}
+        </div>
       )}
 
       {/* Inline keyframes */}

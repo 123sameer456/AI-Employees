@@ -16,6 +16,7 @@ from typing import Optional
 from unittest.mock import patch
 
 from agents import Agent, Runner, ModelSettings, function_tool
+from agents.mcp import MCPServerStdio
 
 try:
     from mcp_playground.tool_utils import make_prefix_filter, get_tool_prefixes, INTEGRATION_TOOL_MAP
@@ -156,8 +157,25 @@ async def _mention_mode_async(
             is_system=True,
         ))
 
+        # Isolate the message for this specific employee by removing other mentions.
+        # This prevents the LLM from trying to fulfill the prompt for everyone else.
+        isolated_message = user_message
+        for other_emp in mentioned_employees:
+            if other_emp["id"] != emp["id"]:
+                # Remove full name mention
+                pattern_full = re.compile(rf"@{re.escape(other_emp['name'])}\b", re.IGNORECASE)
+                isolated_message = pattern_full.sub("", isolated_message)
+                
+                # Remove first name mention
+                first_name = other_emp['name'].split(" ")[0]
+                pattern_first = re.compile(rf"@{re.escape(first_name)}\b", re.IGNORECASE)
+                isolated_message = pattern_first.sub("", isolated_message)
+                
+        # Clean up any double spaces left behind
+        isolated_message = " ".join(isolated_message.split())
+
         try:
-            reply = await _run_employee_async(emp, user_message, history, platform_keys)
+            reply = await _run_employee_async(emp, isolated_message, history, platform_keys)
             output.append(_employee_msg(emp, reply))
         except Exception as e:
             output.append(_employee_msg(

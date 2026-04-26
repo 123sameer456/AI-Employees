@@ -87,6 +87,22 @@ class AIEmployeeViewSet(viewsets.ModelViewSet):
             qs = qs.exclude(position__in=positions)
         return qs
 
+    def update(self, request, *args, **kwargs):
+        # DRF request.data is immutable if it's a QueryDict from FormData
+        data = request.data.copy() if hasattr(request.data, 'copy') else request.data
+        if data.get('clear_integrations') == 'true':
+            if hasattr(data, 'setlist'):
+                data.setlist('integration_ids', [])
+            else:
+                data['integration_ids'] = []
+
+        partial = kwargs.pop('partial', False)
+        instance = self.get_object()
+        serializer = self.get_serializer(instance, data=data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        return Response(serializer.data)
+
 
 class AITeamViewSet(viewsets.ModelViewSet):
     queryset = AITeam.objects.all()

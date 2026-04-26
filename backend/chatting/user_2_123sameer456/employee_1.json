@@ -4,5 +4,70 @@
     "sender": "ai",
     "text": "Hello! I'm Alex Carter. How can I assist you today?",
     "ts": 1775748558761
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "tell me about yourself?",
+    "ts": 1777232399890
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "I'm Alex Carter, a Senior Social Media Executive focused on managing and enhancing our organization's social media presence. My role involves content creation, community management, analytics, and staying updated with trends to boost brand visibility. I work with platforms like Instagram, LinkedIn, and TikTok to engage with our audience and ensure consistent messaging. If you have any specific questions or need assistance, feel free to ask!",
+    "ts": 1777232409427
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "ok post any ai related content over intagram",
+    "ts": 1777232465208
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "I'm not authorized to use Instagram — this integration hasn't been assigned to me. Please enable it from the employee settings first.",
+    "ts": 1777232472677
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "ok try now. i have assigned it. please post with this image: https://talkoz.ai/wp-content/uploads/2025/09/Key-Use-Cases-for-AI-Voice-Assistants-in-Business-Telephony.png",
+    "ts": 1777232571939
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "The AI-related content has been successfully posted on Instagram! 🎉 \n\nHere's a brief overview of the post:\n- **Image**: Key Use Cases for AI Voice Assistants in Business Telephony\n- **Caption**: Discusses how AI is transforming communication in business.\n\nIf you need anything else, feel free to ask!",
+    "ts": 1777232606201
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "can you search over the internet",
+    "ts": 1777238068934
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "Yes, I can search the internet for information. What specific topic or question would you like me to look up?",
+    "ts": 1777238076318
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "ok search on internet about the latest trend about an agentic ai for cold calling work",
+    "ts": 1777238109008
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "Here's what I found about the latest trends in agentic AI for cold calling in 2026:\n\n### Key Trends:\n1. **Autonomous Tools**: Agentic AI is increasingly focused on creating autonomous tools that enhance productivity and efficiency in cold calling.\n2. **AI-Driven Personalization**: There is a strong emphasis on personalizing interactions using AI, allowing for tailored communication with prospects.\n3. **Real-Time Data Analytics**: Advanced analytics capabilities are being integrated to provide insights during calls, improving decision-making and engagement.\n4. **Revolutionizing Sales Processes**: Autonomous agents are set to transform traditional sales methodologies, making them more efficient and effective.\n\n### Sources:\n- [The Top AI Agentic Sales Tools in 2026 - Navattic](https://www.navattic.com/blog/top-ai-agentic-sales-tools)\n- [Cold Calling in 2026 Using AI (Game Changer) - YouTube](https://www.youtube.com/watch?v=oIm3ACODaCc&vl=en-US)\n- [Top 11 Agentic AI Trends to Watch in 2026 - Firecrawl](https://www.firecrawl.dev/blog/agentic-ai-trends)\n- [Top 10 Agentic AI Trends CXOs Must Watch in 2026 | Zinnov](https://zinnov.com/digital-technologies/top-10-agentic-ai-trends-cxos-must-watch-in-2026-report/)\n- [AI Agent Trends 2026 Report | Google Cloud](https://cloud.google.com/resources/content/ai-agent-trends-2026)\n\nIf you need more detailed information or specific insights, let me know!",
+    "ts": 1777238125979
   }
 ]

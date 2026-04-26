@@ -57,7 +57,7 @@ class AIEmployeeSerializer(serializers.ModelSerializer):
                 'heading': i.heading,
                 'logo_url': request.build_absolute_uri(i.logo.url) if i.logo and request else None,
             }
-            for i in obj.integrations.all()
+            for i in obj.integrations.filter(status='active')
         ]
 
     def get_integration_count(self, obj):

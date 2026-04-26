@@ -13,9 +13,9 @@ export const createEmployee = (formData) =>
     headers: { 'Content-Type': 'multipart/form-data' },
   });
 
-export const updateEmployee = (id, formData) =>
-  API.patch(`/ai-employees/${id}/`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
+export const updateEmployee = (id, data, isMultipart = true) =>
+  API.patch(`/ai-employees/${id}/`, data, {
+    headers: isMultipart ? { 'Content-Type': 'multipart/form-data' } : { 'Content-Type': 'application/json' },
   });
 
 export const deleteEmployee = (id) =>
