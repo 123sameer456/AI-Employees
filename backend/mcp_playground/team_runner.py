@@ -35,12 +35,12 @@ def _employee_system_prompt(employee: dict) -> str:
     return (
         f"You are {employee['name']}, an AI Employee with the role of {employee['job_title']}.\n"
         f"Your responsibilities: {employee.get('job_description', '')}\n\n"
-        f"Your assigned integrations: {integrations}\n"
+        f"Your assigned/allowed integrations: {integrations}\n"
         f"Your tool categories: {tools_desc}\n\n"
         f"STRICT RULES:\n"
-        f"1. ONLY use tools that belong to your assigned integrations.\n"
+        f"1. ONLY use tools that belong to your assigned/allowed integrations.\n"
         f"2. Before calling any tool, briefly state what you are doing.\n"
-        f"3. After completing the task, give a clear concise summary.\n"
+        f"3. After completing the task, give a clear concise summary/keypoints.\n"
         f"4. Never claim you cannot do something without trying your tools first.\n"
         f"5. Keep responses professional and action-oriented.\n"
     )

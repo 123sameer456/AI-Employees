@@ -69,5 +69,18 @@
     "sender": "ai",
     "text": "Here's what I found about the latest trends in agentic AI for cold calling in 2026:\n\n### Key Trends:\n1. **Autonomous Tools**: Agentic AI is increasingly focused on creating autonomous tools that enhance productivity and efficiency in cold calling.\n2. **AI-Driven Personalization**: There is a strong emphasis on personalizing interactions using AI, allowing for tailored communication with prospects.\n3. **Real-Time Data Analytics**: Advanced analytics capabilities are being integrated to provide insights during calls, improving decision-making and engagement.\n4. **Revolutionizing Sales Processes**: Autonomous agents are set to transform traditional sales methodologies, making them more efficient and effective.\n\n### Sources:\n- [The Top AI Agentic Sales Tools in 2026 - Navattic](https://www.navattic.com/blog/top-ai-agentic-sales-tools)\n- [Cold Calling in 2026 Using AI (Game Changer) - YouTube](https://www.youtube.com/watch?v=oIm3ACODaCc&vl=en-US)\n- [Top 11 Agentic AI Trends to Watch in 2026 - Firecrawl](https://www.firecrawl.dev/blog/agentic-ai-trends)\n- [Top 10 Agentic AI Trends CXOs Must Watch in 2026 | Zinnov](https://zinnov.com/digital-technologies/top-10-agentic-ai-trends-cxos-must-watch-in-2026-report/)\n- [AI Agent Trends 2026 Report | Google Cloud](https://cloud.google.com/resources/content/ai-agent-trends-2026)\n\nIf you need more detailed information or specific insights, let me know!",
     "ts": 1777238125979
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "what are the integrations you have?",
+    "ts": 1777566663590
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "I have access to the following integrations:\n\n1. **Search on Internet (Tavily)**: For conducting web searches and gathering information.\n2. **Notion**: For managing and organizing content and tasks.\n\nIf you need assistance with either of these tools, feel free to ask!",
+    "ts": 1777566671533
   }
 ]

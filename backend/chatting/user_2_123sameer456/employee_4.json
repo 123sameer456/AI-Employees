@@ -462,5 +462,31 @@
     "sender": "ai",
     "text": "I currently have the following integrations:\n\n1. **Instagram**: For managing posts, comments, and insights.\n2. **LinkedIn**: For creating posts, managing profiles, and accessing company pages.\n3. **Search on Internet (Tavily)**: For searching the web for information and content.\n\nIf you have any specific tasks or queries related to these platforms, please let me know!",
     "ts": 1777240014056
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "hi",
+    "ts": 1777566440183
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "Hello! How can I assist you today?",
+    "ts": 1777566454721
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "what are the integrations you have?",
+    "ts": 1777566540925
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "I have the following integrations:\n\n1. **Instagram**: For managing posts, comments, and insights.\n2. **LinkedIn**: For creating posts, managing profiles, and accessing company pages.\n3. **Search on Internet (Tavily)**: For searching the web for information and content.\n\nIf you need help with anything specific, just let me know!",
+    "ts": 1777566550679
   }
 ]
