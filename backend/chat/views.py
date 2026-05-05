@@ -78,9 +78,16 @@ def agent_reply(request, chat_key):
         if not user_message:
             return JsonResponse({'error': 'message is required'}, status=400)
 
-        # Get user platform keys
-        platform_keys = getattr(request.user, 'profile', None)
-        platform_keys = platform_keys.platform_keys if platform_keys else {}
+        # Build platform_keys from AccountIntegration table (per-account keys)
+        from integrations.models import AccountIntegration as AcctInt
+        profile = getattr(request.user, 'profile', None)
+        if profile:
+            platform_keys = {
+                ai.key_env_name: ai.api_key
+                for ai in AcctInt.objects.filter(profile=profile).select_related('integration')
+            }
+        else:
+            platform_keys = {}
 
         # Build employee_data if an employee_id was supplied
         employee_data = None
@@ -147,9 +154,16 @@ def team_agent_reply(request, chat_key):
         if not team_id:
             return JsonResponse({"error": "team_id is required"}, status=400)
 
-        # Get user platform keys
+        # Build platform_keys from AccountIntegration table (per-account keys)
+        from integrations.models import AccountIntegration as AcctInt
         profile = getattr(request.user, "profile", None)
-        platform_keys = profile.platform_keys if profile else {}
+        if profile:
+            platform_keys = {
+                ai.key_env_name: ai.api_key
+                for ai in AcctInt.objects.filter(profile=profile).select_related('integration')
+            }
+        else:
+            platform_keys = {}
 
         # Fetch team from DB
         from integrations.models import AITeam, AIEmployee

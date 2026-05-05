@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Integration, AIEmployee, AITeam
+from .models import Integration, AIEmployee, AITeam, UserProfile, AccountIntegration
 
 
 @admin.register(Integration)
@@ -34,4 +34,16 @@ class AITeamAdmin(admin.ModelAdmin):
     list_filter = ['status']
     search_fields = ['name', 'goal']
     filter_horizontal = ['members']
+    readonly_fields = ['created_at', 'updated_at']
+
+@admin.register(UserProfile)
+class UserProfileAdmin(admin.ModelAdmin):
+    list_display = ['id', 'user']
+    search_fields = ['user__username', 'user__email']
+
+@admin.register(AccountIntegration)
+class AccountIntegrationAdmin(admin.ModelAdmin):
+    list_display = ['id', 'profile', 'integration', 'key_env_name', 'created_at']
+    list_filter = ['integration', 'key_env_name', 'created_at']
+    search_fields = ['profile__user__username', 'key_env_name']
     readonly_fields = ['created_at', 'updated_at']

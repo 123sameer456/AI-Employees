@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Integration, AIEmployee, AITeam, TeamResource, UserProfile
+from .models import Integration, AIEmployee, AITeam, TeamResource, UserProfile, AccountIntegration
 from django.contrib.auth.models import User
 
 
@@ -176,17 +176,31 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
-    username = serializers.ReadOnlyField(source='user.username')
-    email = serializers.ReadOnlyField(source='user.email')
+    username       = serializers.ReadOnlyField(source='user.username')
+    email          = serializers.ReadOnlyField(source='user.email')
     agency_logo_url = serializers.SerializerMethodField()
+    # Returns {key_env_name: True} for each saved AccountIntegration row.
+    # We return True (not the actual key value) so secrets never leave the server.
+    platform_keys  = serializers.SerializerMethodField()
 
     class Meta:
-        model = UserProfile
+        model  = UserProfile
         fields = ('id', 'username', 'email', 'agency_logo', 'agency_logo_url', 'platform_keys')
-        read_only_fields = ('username', 'email', 'agency_logo_url')
+        read_only_fields = ('username', 'email', 'agency_logo_url', 'platform_keys')
 
     def get_agency_logo_url(self, obj):
         request = self.context.get('request')
         if obj.agency_logo and request:
             return request.build_absolute_uri(obj.agency_logo.url)
         return None
+
+    def get_platform_keys(self, obj):
+        """
+        Build a dict of { key_env_name: True } from AccountIntegration rows.
+        The frontend only needs to know *whether* a key is saved, not the value.
+        """
+        return {
+            ai.key_env_name: True
+            for ai in obj.account_integrations.select_related('integration').all()
+        }
+

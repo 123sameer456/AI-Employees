@@ -3,7 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser, AllowAny
 from rest_framework.views import APIView
-from .models import Integration, AIEmployee, AITeam, TeamResource
+from .models import Integration, AIEmployee, AITeam, TeamResource, AccountIntegration
 from .serializers import (
     IntegrationSerializer, AIEmployeeSerializer,
     AITeamSerializer, TeamResourceSerializer,
@@ -212,4 +212,73 @@ class UserProfileAPI(generics.RetrieveUpdateAPIView):
     def get_object(self):
         profile, created = UserProfile.objects.get_or_create(user=self.request.user)
         return profile
+
+
+class IntegrationKeyAPI(APIView):
+    """
+    Manage per-account API keys for integrations.
+    Keys are stored in the AccountIntegration table (relational, one row per
+    profile+integration pair) rather than the flat platform_keys JSONField.
+
+    POST  /api/v1/auth/integration-key/
+        Body: {
+            "integration_id": 3,
+            "key_name": "TAVILY_API_KEY",
+            "key_value": "tvly-..."
+        }
+        Creates or updates the AccountIntegration row.
+
+    DELETE /api/v1/auth/integration-key/<key_name>/
+        Deletes the AccountIntegration row matching this profile + key_env_name.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        integration_id = request.data.get('integration_id')
+        key_name       = request.data.get('key_name', '').strip()
+        key_value      = request.data.get('key_value', '').strip()
+
+        if not integration_id:
+            return Response({'error': 'integration_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not key_name:
+            return Response({'error': 'key_name is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not key_value:
+            return Response({'error': 'key_value is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            integration = Integration.objects.get(id=integration_id)
+        except Integration.DoesNotExist:
+            return Response({'error': 'Integration not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+
+        # Create or update — one row per profile+integration
+        AccountIntegration.objects.update_or_create(
+            profile=profile,
+            integration=integration,
+            defaults={
+                'api_key':      key_value,
+                'key_env_name': key_name,
+            },
+        )
+
+        return Response({'saved': True, 'key_name': key_name}, status=status.HTTP_200_OK)
+
+    def delete(self, request, key_name=None, *args, **kwargs):
+        if not key_name:
+            return Response({'error': 'key_name is required in the URL.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+
+        deleted, _ = AccountIntegration.objects.filter(
+            profile=profile, key_env_name=key_name
+        ).delete()
+
+        if not deleted:
+            return Response(
+                {'error': f'No saved key "{key_name}" found for your account.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        return Response({'deleted': True, 'key_name': key_name}, status=status.HTTP_200_OK)
 

@@ -407,7 +407,8 @@ select.filter-select:focus {
 .table-empty td { text-align: center; padding: 3rem; color: var(--color-text); }
 
 /* ─── MODAL ─── */
-.modal-overlay {
+.modal-overlay,
+.modal-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(30,37,87,0.38);

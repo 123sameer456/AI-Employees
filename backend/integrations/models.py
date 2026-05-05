@@ -125,10 +125,40 @@ class TeamResource(models.Model):
 class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     agency_logo = models.ImageField(upload_to='agency_logos/', blank=True, null=True)
-    platform_keys = models.JSONField(default=dict, blank=True)
+    platform_keys = models.JSONField(default=dict, blank=True)  # legacy — superseded by AccountIntegration
 
     class Meta:
         db_table = 'user_profiles'
 
     def __str__(self):
         return f"{self.user.username}'s Profile"
+
+
+class AccountIntegration(models.Model):
+    """
+    Stores per-account (UserProfile) API keys for each subscribed Integration.
+
+    Replaces the flat platform_keys JSONField — each integration gets its own
+    row so keys are properly relational, auditable, and extensible.
+
+    key_env_name: the environment-variable name the MCP server reads, e.g.
+                  "TAVILY_API_KEY", "FACEBOOK_ACCESS_TOKEN", etc.
+    """
+    profile     = models.ForeignKey(
+        UserProfile, on_delete=models.CASCADE, related_name='account_integrations'
+    )
+    integration = models.ForeignKey(
+        Integration, on_delete=models.CASCADE, related_name='account_integrations'
+    )
+    api_key      = models.TextField()
+    key_env_name = models.CharField(max_length=100)   # e.g. "TAVILY_API_KEY"
+    created_at   = models.DateTimeField(auto_now_add=True)
+    updated_at   = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table        = 'account_integrations'
+        unique_together = [['profile', 'integration']]
+
+    def __str__(self):
+        return f"{self.profile.user.username} → {self.integration.heading}"
+

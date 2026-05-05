@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { getIntegrations, toggleStatus } from '../api/integrations';
+import { getIntegrations, toggleStatus, saveIntegrationKey, deleteIntegrationKey } from '../api/integrations';
+import { getProfile } from '../api/auth';
 import IntegrationCard from '../components/IntegrationCard';
 import SearchBar from '../components/SearchBar';
 
@@ -12,27 +13,36 @@ function Toast({ message, type, onDone }) {
 }
 
 export default function UserPage() {
-  const [tab, setTab] = useState('subscribed');
-  const [items, setItems] = useState([]);
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [toggling, setToggling] = useState(false);
-  const [toast, setToast] = useState(null);
+  const [tab, setTab]             = useState('subscribed');
+  const [items, setItems]         = useState([]);
+  const [search, setSearch]       = useState('');
+  const [loading, setLoading]     = useState(true);
+  const [toggling, setToggling]   = useState(false);
+  const [toast, setToast]         = useState(null);
+  const [platformKeys, setPlatformKeys] = useState({});
 
   const notify = (message, type = 'success') => setToast({ message, type });
 
+  // ── Fetch user profile to get platform_keys ─────────────────────────────
+  const fetchProfile = useCallback(async () => {
+    try {
+      const profile = await getProfile();
+      setPlatformKeys(profile.platform_keys || {});
+    } catch {
+      // Not critical — silently ignore if unauthenticated
+    }
+  }, []);
+
+  // ── Fetch integrations ──────────────────────────────────────────────────
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      // For subscribed tab: fetch active + deactive (no status filter, then filter client-side)
-      // For new tab: fetch only enable
       const params = { ...(search ? { search } : {}) };
       if (tab === 'new') params.status = 'enable';
 
       const res = await getIntegrations(params);
       let data = res.data.results ?? res.data;
 
-      // Filter subscribed tab to only show active + deactive
       if (tab === 'subscribed') {
         data = data.filter((d) => d.status === 'active' || d.status === 'deactive');
       }
@@ -45,6 +55,11 @@ export default function UserPage() {
     }
   }, [tab, search]);
 
+  // Initial load
+  useEffect(() => {
+    fetchProfile();
+  }, [fetchProfile]);
+
   useEffect(() => {
     fetchData();
   }, [fetchData]);
@@ -55,12 +70,13 @@ export default function UserPage() {
     setSearch('');
   };
 
+  // ── Toggle integration status ────────────────────────────────────────────
   const handleToggle = async (id, newStatus) => {
     setToggling(true);
     try {
       await toggleStatus(id, newStatus);
       const messages = {
-        active: 'Integration enabled and added to Subscribed ✓',
+        active:   'Integration enabled and added to Subscribed ✓',
         deactive: 'Integration unsubscribed.',
       };
       notify(messages[newStatus] || 'Status updated.');
@@ -70,6 +86,23 @@ export default function UserPage() {
     } finally {
       setToggling(false);
     }
+  };
+
+  // ── Save integration API key ─────────────────────────────────────────────
+  const handleSaveKey = async (keyName, keyValue, integrationId) => {
+    await saveIntegrationKey(keyName, keyValue, integrationId);
+    // Refresh profile so the "key saved" badge updates immediately
+    const profile = await getProfile();
+    setPlatformKeys(profile.platform_keys || {});
+    notify('API key saved successfully ✓');
+  };
+
+  // ── Delete integration API key ───────────────────────────────────────────
+  const handleDeleteKey = async (keyName) => {
+    await deleteIntegrationKey(keyName);
+    const profile = await getProfile();
+    setPlatformKeys(profile.platform_keys || {});
+    notify('API key removed.');
   };
 
   const tabLabels = {
@@ -146,7 +179,10 @@ export default function UserPage() {
                 item={item}
                 tab={tab}
                 onToggle={handleToggle}
+                onSaveKey={handleSaveKey}
+                onDeleteKey={handleDeleteKey}
                 loading={toggling}
+                platformKeys={platformKeys}
               />
             ))
           )}
