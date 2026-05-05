@@ -64,14 +64,7 @@ export default function ProfilePage({ userProfile, onProfileUpdated, onLogout })
 
   const keyFields = [
     { name: 'OPENAI_API_KEY', label: 'OpenAI API Key' },
-    { name: 'META_ACCESS_TOKEN', label: 'Meta Access Token' },
-    { name: 'META_PAGE_ID', label: 'Meta Page ID' },
-    { name: 'THREAD_ACCESS_TOKEN', label: 'Threads Access Token' },
-    { name: 'LINKEDIN_CLIENT_ID', label: 'LinkedIn Client ID' },
-    { name: 'SLACK_BOT_USER_OAUTH_TOKEN', label: 'Slack Bot Token' },
-    { name: 'TAVILY_API_KEY', label: 'Tavily API Key' },
-    { name: 'GOOGLE_API_KEY', label: 'Google API Key' },
-    { name: 'DROPBOX_ACCESS_TOKEN', label: 'Dropbox Access Token' },
+   
   ];
 
   if (loading) return <div>Loading...</div>;
