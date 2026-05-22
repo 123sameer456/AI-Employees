@@ -97,10 +97,12 @@ def agent_reply(request, chat_key):
                 from mcp_playground.tool_utils import get_tool_prefixes
 
                 emp = AIEmployee.objects.prefetch_related('integrations').get(
-                    id=employee_id
+                    id=employee_id, profile=profile
                 )
+                from integrations.models import UserIntegration
+                active_user_ints = UserIntegration.objects.filter(profile=profile, status='active').values_list('integration_id', flat=True)
                 integration_names = list(
-                    emp.integrations.filter(status='active').values_list('heading', flat=True)
+                    emp.integrations.filter(id__in=active_user_ints).values_list('heading', flat=True)
                 )
                 employee_data = {
                     'id':               emp.id,
@@ -172,15 +174,17 @@ def team_agent_reply(request, chat_key):
         try:
             team_obj = AITeam.objects.prefetch_related(
                 "members__integrations", "team_lead__integrations"
-            ).get(id=team_id)
+            ).get(id=team_id, profile=profile)
         except AITeam.DoesNotExist:
             return JsonResponse({"error": "Team not found"}, status=404)
 
         # Build base URL for photo URLs
         base_url = request.build_absolute_uri("/").rstrip("/")
+        from integrations.models import UserIntegration
+        active_user_ints = set(UserIntegration.objects.filter(profile=profile, status='active').values_list('integration_id', flat=True))
 
         def employee_to_dict(emp):
-            integration_names = list(emp.integrations.values_list("heading", flat=True))
+            integration_names = list(emp.integrations.filter(id__in=active_user_ints).values_list("heading", flat=True))
             tool_prefixes = get_tool_prefixes(integration_names)
             photo_url = (base_url + emp.photo.url) if emp.photo else None
             return {

@@ -1,10 +1,11 @@
 from rest_framework import serializers
-from .models import Integration, AIEmployee, AITeam, TeamResource, UserProfile, AccountIntegration
+from .models import Integration, AIEmployee, AITeam, TeamResource, UserProfile, AccountIntegration, UserIntegration, UserMedia
 from django.contrib.auth.models import User
 
 
 class IntegrationSerializer(serializers.ModelSerializer):
     logo_url = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
 
     class Meta:
         model = Integration
@@ -20,12 +21,22 @@ class IntegrationSerializer(serializers.ModelSerializer):
             return request.build_absolute_uri(obj.logo.url)
         return None
 
+    def get_status(self, obj):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            profile = getattr(request.user, 'profile', None)
+            if profile:
+                user_int = obj.user_integrations.filter(profile=profile).first()
+                if user_int:
+                    return user_int.status
+        return 'enable'
+
 
 class AIEmployeeSerializer(serializers.ModelSerializer):
     photo_url = serializers.SerializerMethodField()
     integration_ids = serializers.PrimaryKeyRelatedField(
         many=True,
-        queryset=Integration.objects.filter(status='active'),
+        queryset=Integration.objects.all(),
         source='integrations',
         required=False,
     )
@@ -51,14 +62,23 @@ class AIEmployeeSerializer(serializers.ModelSerializer):
 
     def get_integrations_detail(self, obj):
         request = self.context.get('request')
-        return [
-            {
-                'id': i.id,
-                'heading': i.heading,
-                'logo_url': request.build_absolute_uri(i.logo.url) if i.logo and request else None,
-            }
-            for i in obj.integrations.filter(status='active')
-        ]
+        profile = getattr(request.user, 'profile', None) if request and request.user.is_authenticated else None
+        
+        details = []
+        for i in obj.integrations.all():
+            is_active = False
+            if profile:
+                user_int = i.user_integrations.filter(profile=profile).first()
+                if user_int and user_int.status == 'active':
+                    is_active = True
+            
+            if is_active:
+                details.append({
+                    'id': i.id,
+                    'heading': i.heading,
+                    'logo_url': request.build_absolute_uri(i.logo.url) if i.logo and request else None,
+                })
+        return details
 
     def get_integration_count(self, obj):
         return obj.integrations.count()
@@ -203,4 +223,19 @@ class UserProfileSerializer(serializers.ModelSerializer):
             ai.key_env_name: True
             for ai in obj.account_integrations.select_related('integration').all()
         }
+
+
+class UserMediaSerializer(serializers.ModelSerializer):
+    file_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = UserMedia
+        fields = ['id', 'media_type', 'file', 'file_url', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+    def get_file_url(self, obj):
+        request = self.context.get('request')
+        if obj.file and request:
+            return request.build_absolute_uri(obj.file.url)
+        return None
 

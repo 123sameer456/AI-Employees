@@ -10,6 +10,7 @@ import CalendarPage from './pages/CalendarPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import ProfilePage from './pages/ProfilePage';
+import MediaVaultPage from './pages/MediaVaultPage';
 
 // inside your view switch:
 
@@ -51,6 +52,7 @@ export default function App() {
       case 'create-team':     return <CreateTeamPage onNavigate={setView} />;
       case 'meeting':         return <MeetingRoomPage />;
       case 'calendar':        return <CalendarPage />;
+      case 'media-vault':     return <MediaVaultPage />;
       case 'profile':         return <ProfilePage userProfile={userProfile} onProfileUpdated={setUserProfile} onLogout={handleLogout} />;
       default:                return <UserPage />;
     }

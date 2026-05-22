@@ -123,6 +123,14 @@ export default function Navbar({ view, setView, userProfile, onLogout }) {
                 ⚙️ Profile Settings
               </button>
               <button
+                onClick={() => { handleNav('media-vault'); setProfileOpen(false); }}
+                style={{ display: 'block', width: '100%', padding: '0.85rem 1.1rem', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: '0.9rem', fontWeight: 600, color: 'var(--color-heading)', textAlign: 'left', borderBottom: '1px solid var(--color-border)', transition: 'background 0.15s' }}
+                onMouseEnter={(e) => e.currentTarget.style.background = 'var(--color-card)'}
+                onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
+              >
+                📂 Media Vault
+              </button>
+              <button
                 onClick={() => { setProfileOpen(false); onLogout && onLogout(); }}
                 style={{ display: 'block', width: '100%', padding: '0.85rem 1.1rem', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: '0.9rem', fontWeight: 600, color: '#e84c3d', textAlign: 'left', transition: 'background 0.15s' }}
                 onMouseEnter={(e) => e.currentTarget.style.background = 'var(--color-card)'}

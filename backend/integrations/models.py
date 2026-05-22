@@ -54,6 +54,9 @@ class AIEmployee(models.Model):
         max_length=10, choices=EMPLOYMENT_STATUS_CHOICES, default='hired'
     )
     photo = models.ImageField(upload_to='employee_photos/', blank=True, null=True)
+    profile = models.ForeignKey(
+        'UserProfile', on_delete=models.CASCADE, related_name='ai_employees', null=True, blank=True
+    )
     # Many-to-many: which active integrations this employee can use
     integrations = models.ManyToManyField(
         Integration, blank=True, related_name='ai_employees'
@@ -77,6 +80,9 @@ class AITeam(models.Model):
 
     name = models.CharField(max_length=255)
     goal = models.TextField(help_text='Goal / purpose / focus of the team')
+    profile = models.ForeignKey(
+        'UserProfile', on_delete=models.CASCADE, related_name='ai_teams', null=True, blank=True
+    )
     team_lead = models.ForeignKey(
         AIEmployee,
         on_delete=models.SET_NULL,
@@ -162,3 +168,43 @@ class AccountIntegration(models.Model):
     def __str__(self):
         return f"{self.profile.user.username} → {self.integration.heading}"
 
+
+class UserIntegration(models.Model):
+    """
+    Tracks the subscription status (active/deactive/enable) of an Integration 
+    for a specific UserProfile.
+    """
+    profile = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='user_integrations')
+    integration = models.ForeignKey(Integration, on_delete=models.CASCADE, related_name='user_integrations')
+    status = models.CharField(max_length=20, choices=Integration.STATUS_CHOICES, default='enable')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'user_integrations'
+        unique_together = [['profile', 'integration']]
+
+    def __str__(self):
+        return f"{self.profile.user.username} - {self.integration.heading} ({self.status})"
+
+
+class UserMedia(models.Model):
+    """
+    Stores images and videos uploaded by users privately to their account.
+    """
+    MEDIA_TYPE_CHOICES = [
+        ('image', 'Image'),
+        ('video', 'Video'),
+    ]
+    
+    profile = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='media_vault')
+    file = models.FileField(upload_to='user_media/')
+    media_type = models.CharField(max_length=10, choices=MEDIA_TYPE_CHOICES)
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        db_table = 'user_media'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.profile.user.username} - {self.file.name}"

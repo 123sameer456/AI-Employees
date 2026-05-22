@@ -5,6 +5,12 @@ const API = axios.create({
   withCredentials: true,
 });
 
+API.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) config.headers.Authorization = `Token ${token}`;
+  return config;
+});
+
 export const getTeams = (params = {}) =>
   API.get('/ai-teams/', { params });
 

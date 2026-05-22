@@ -1,0 +1,23 @@
+import axios from 'axios';
+
+const API = axios.create({
+  baseURL: process.env.REACT_APP_API_BASE || 'http://127.0.0.1:8000/api/v1',
+  withCredentials: true,
+});
+
+API.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) config.headers.Authorization = `Token ${token}`;
+  return config;
+});
+
+export const getMedia = (params = {}) =>
+  API.get('/user-media/', { params });
+
+export const uploadMedia = (formData) =>
+  API.post('/user-media/', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+
+export const deleteMedia = (id) =>
+  API.delete(`/user-media/${id}/`);

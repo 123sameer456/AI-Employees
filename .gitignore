@@ -9,3 +9,6 @@ __pycache__/
 .idea/
 *.sqlite3
 tokens/
+db.sqlite3
+user_media/
+staticfiles/

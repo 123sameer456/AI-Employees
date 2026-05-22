@@ -3,11 +3,11 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser, AllowAny
 from rest_framework.views import APIView
-from .models import Integration, AIEmployee, AITeam, TeamResource, AccountIntegration
+from .models import Integration, AIEmployee, AITeam, TeamResource, AccountIntegration, UserIntegration, UserMedia
 from .serializers import (
     IntegrationSerializer, AIEmployeeSerializer,
     AITeamSerializer, TeamResourceSerializer,
-    RegisterSerializer, UserSerializer, UserProfileSerializer
+    RegisterSerializer, UserSerializer, UserProfileSerializer, UserMediaSerializer
 )
 from rest_framework import generics, permissions
 from rest_framework.authtoken.models import Token
@@ -25,13 +25,18 @@ class IntegrationViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ['create', 'update', 'partial_update', 'destroy']:
             return [IsAdminUser()]
-        return [AllowAny()]
+        return [permissions.IsAuthenticated()]
 
     def get_queryset(self):
         qs = Integration.objects.all()
         status_filter = self.request.query_params.get('status')
-        if status_filter:
-            qs = qs.filter(status=status_filter)
+        if status_filter and self.request.user.is_authenticated:
+            profile = getattr(self.request.user, 'profile', None)
+            if profile:
+                if status_filter == 'enable':
+                    qs = qs.exclude(user_integrations__profile=profile, user_integrations__status__in=['active', 'deactive'])
+                else:
+                    qs = qs.filter(user_integrations__profile=profile, user_integrations__status=status_filter)
         return qs
 
     def get_serializer_context(self):
@@ -42,20 +47,25 @@ class IntegrationViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['patch'], url_path='toggle-status')
     def toggle_status(self, request, pk=None):
         integration = self.get_object()
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+        user_int, _ = UserIntegration.objects.get_or_create(
+            profile=profile, integration=integration,
+            defaults={'status': 'enable'}
+        )
         new_status = request.data.get('status')
         valid_transitions = {
             'enable': ['active'],
             'active': ['deactive'],
             'deactive': ['active'],
         }
-        allowed = valid_transitions.get(integration.status, [])
+        allowed = valid_transitions.get(user_int.status, [])
         if new_status not in allowed:
             return Response(
-                {'error': f'Cannot transition from "{integration.status}" to "{new_status}"'},
+                {'error': f'Cannot transition from "{user_int.status}" to "{new_status}"'},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        integration.status = new_status
-        integration.save()
+        user_int.status = new_status
+        user_int.save()
         return Response(self.get_serializer(integration).data)
 
 
@@ -68,7 +78,7 @@ class AIEmployeeViewSet(viewsets.ModelViewSet):
     ordering = ['-created_at']
 
     def get_permissions(self):
-        return [AllowAny()]
+        return [permissions.IsAuthenticated()]
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
@@ -76,7 +86,10 @@ class AIEmployeeViewSet(viewsets.ModelViewSet):
         return context
 
     def get_queryset(self):
-        qs = AIEmployee.objects.all()
+        if not self.request.user.is_authenticated:
+            return AIEmployee.objects.none()
+        profile = getattr(self.request.user, 'profile', None)
+        qs = AIEmployee.objects.filter(profile=profile)
         position_filter = self.request.query_params.get('position_in')
         if position_filter:
             positions = position_filter.split(',')
@@ -86,6 +99,10 @@ class AIEmployeeViewSet(viewsets.ModelViewSet):
             positions = exclude_positions.split(',')
             qs = qs.exclude(position__in=positions)
         return qs
+
+    def perform_create(self, serializer):
+        profile, _ = UserProfile.objects.get_or_create(user=self.request.user)
+        serializer.save(profile=profile)
 
     def update(self, request, *args, **kwargs):
         # DRF request.data is immutable if it's a QueryDict from FormData
@@ -114,18 +131,25 @@ class AITeamViewSet(viewsets.ModelViewSet):
     parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
 
     def get_permissions(self):
-        return [AllowAny()]
+        return [permissions.IsAuthenticated()]
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
         context['request'] = self.request
         return context
 
+    def get_queryset(self):
+        if not self.request.user.is_authenticated:
+            return AITeam.objects.none()
+        profile = getattr(self.request.user, 'profile', None)
+        return AITeam.objects.filter(profile=profile)
+
     def create(self, request, *args, **kwargs):
         # Save team first, then attach resources separately
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        team = serializer.save()
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+        team = serializer.save(profile=profile)
         self._save_resources(team, request)
         return Response(self.get_serializer(team).data, status=status.HTTP_201_CREATED)
 
@@ -281,4 +305,31 @@ class IntegrationKeyAPI(APIView):
             )
 
         return Response({'deleted': True, 'key_name': key_name}, status=status.HTTP_200_OK)
+
+
+class UserMediaViewSet(viewsets.ModelViewSet):
+    serializer_class = UserMediaSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [parsers.MultiPartParser, parsers.FormParser]
+
+    def get_queryset(self):
+        profile, _ = UserProfile.objects.get_or_create(user=self.request.user)
+        qs = UserMedia.objects.filter(profile=profile)
+        media_type = self.request.query_params.get('media_type')
+        if media_type:
+            qs = qs.filter(media_type=media_type)
+        return qs
+
+    def perform_create(self, serializer):
+        profile, _ = UserProfile.objects.get_or_create(user=self.request.user)
+        serializer.save(profile=profile)
+
+    def perform_destroy(self, instance):
+        if instance.file:
+            try:
+                instance.file.delete(save=False)
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).warning(f"Could not delete physical file {instance.file.name}: {e}")
+        instance.delete()
 

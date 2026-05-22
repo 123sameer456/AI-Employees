@@ -1,11 +1,12 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import IntegrationViewSet, AIEmployeeViewSet, AITeamViewSet, RegisterAPI, LoginAPI, UserProfileAPI, IntegrationKeyAPI
+from .views import IntegrationViewSet, AIEmployeeViewSet, AITeamViewSet, RegisterAPI, LoginAPI, UserProfileAPI, IntegrationKeyAPI, UserMediaViewSet
 
 router = DefaultRouter()
 router.register(r'integrations', IntegrationViewSet, basename='integration')
 router.register(r'ai-employees', AIEmployeeViewSet, basename='ai-employee')
 router.register(r'ai-teams', AITeamViewSet, basename='ai-team')
+router.register(r'user-media', UserMediaViewSet, basename='user-media')
 
 urlpatterns = [
     path('', include(router.urls)),
