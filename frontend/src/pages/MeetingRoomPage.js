@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { getEmployees } from '../api/employees';
 import { getTeams } from '../api/teams';
 import EmployeeModal from '../components/EmployeeModal';
@@ -268,6 +268,11 @@ function ChatWindow({ chat, onClose, onOpenDetail, index, isFullscreen, onToggle
   const [input, setInput]       = useState('');
   const [typing, setTyping]     = useState(false);
   const messagesEndRef = useRef();
+
+  const mediaUrls = useMemo(() => {
+    const urlRegex = /(https?:\/\/[^\s]+?\.(?:jpeg|jpg|gif|png|webp|mp4|webm|ogg))/gi;
+    return input.match(urlRegex) || [];
+  }, [input]);
   const nextId = useRef(messages.length + 10);
 
   useEffect(() => {
@@ -380,39 +385,45 @@ function ChatWindow({ chat, onClose, onOpenDetail, index, isFullscreen, onToggle
   }, [input, messages, chatKey, isTeam, teamMode, members, teamLead, data.id]);
 
 
-  // Render text with @mentions highlighted
-const renderText = (text, isUser) => {
-  if (isUser) {
-    // User messages: highlight specific known mentions
-    const allMemberNames = [
-      ...members.map(m => m.name),
-      ...(teamLead ? [teamLead.name] : [])
-    ];
-    let parts = [text];
-    if (allMemberNames.length > 0) {
-      // Build a regex matching @FullName or @FirstName
-      const namesToMatch = [];
-      allMemberNames.forEach(name => {
-        namesToMatch.push(name);
-        if (name.includes(' ')) {
-          namesToMatch.push(name.split(' ')[0]);
-        }
-      });
-      // Sort by length descending so Full Name is matched before First Name
-      namesToMatch.sort((a, b) => b.length - a.length);
-      
-      const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const namesPattern = namesToMatch.map(escapeRegExp).join('|');
-      const mentionRegex = new RegExp(`(@(?:${namesPattern}))`, 'gi');
-      parts = text.split(mentionRegex);
-    }
+  // Render text with @mentions and visual media highlighted
+  const renderText = (text, isUser) => {
+    if (isUser) {
+      const urlRegex = /(https?:\/\/[^\s]+?\.(?:jpeg|jpg|gif|png|webp|mp4|webm|ogg))/gi;
+      const fragments = text.split(urlRegex);
 
-    return parts.map((part, i) =>
-      part.startsWith('@')
-        ? <span key={i} style={{ color: 'rgba(255,255,255,0.9)', fontWeight: 700, background: 'rgba(255,255,255,0.2)', borderRadius: 4, padding: '0 2px' }}>{part}</span>
-        : part
-    );
-  }
+      return fragments.map((fragment, i) => {
+        if (fragment.match(urlRegex)) {
+           const lower = fragment.toLowerCase();
+           if (lower.match(/\.(jpeg|jpg|gif|png|webp)$/)) {
+             return <img key={i} src={fragment} alt="attachment" style={{ maxWidth: '100%', borderRadius: 8, marginTop: '0.5rem', display: 'block' }} />;
+           } else {
+             return <video key={i} src={fragment} controls style={{ maxWidth: '100%', borderRadius: 8, marginTop: '0.5rem', display: 'block' }} />;
+           }
+        }
+        
+        // Handle mentions in normal text
+        const allMemberNames = [...members.map(m => m.name), ...(teamLead ? [teamLead.name] : [])];
+        let mentionParts = [fragment];
+        if (allMemberNames.length > 0) {
+          const namesToMatch = [];
+          allMemberNames.forEach(name => {
+            namesToMatch.push(name);
+            if (name.includes(' ')) namesToMatch.push(name.split(' ')[0]);
+          });
+          namesToMatch.sort((a, b) => b.length - a.length);
+          const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const namesPattern = namesToMatch.map(escapeRegExp).join('|');
+          const mentionRegex = new RegExp(`(@(?:${namesPattern}))`, 'gi');
+          mentionParts = fragment.split(mentionRegex);
+        }
+
+        return <span key={i}>{mentionParts.map((part, j) => 
+          part.startsWith('@')
+            ? <span key={j} style={{ color: 'rgba(255,255,255,0.9)', fontWeight: 700, background: 'rgba(255,255,255,0.2)', borderRadius: 4, padding: '0 2px' }}>{part}</span>
+            : part
+        )}</span>;
+      });
+    }
 
   // AI messages: full markdown rendering
   return (
@@ -442,6 +453,7 @@ const renderText = (text, isUser) => {
           </blockquote>
         ),
         hr: () => <hr style={{ border: 'none', borderTop: '1px solid var(--color-border)', margin: '0.5rem 0' }} />,
+        img: ({ src, alt }) => <img src={src} alt={alt} style={{ maxWidth: '100%', borderRadius: 8, marginTop: '0.5rem' }} />,
       }}
     >
       {text}
@@ -641,7 +653,25 @@ const renderText = (text, isUser) => {
         padding: '0.6rem 0.85rem',
         borderTop: '1.5px solid var(--color-border)',
         background: 'white', flexShrink: 0,
+        display: 'flex', flexDirection: 'column', gap: '0.5rem'
       }}>
+        {/* Media Previews */}
+        {mediaUrls.length > 0 && (
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', overflowX: 'auto', paddingBottom: '0.2rem' }}>
+            {mediaUrls.map((url, i) => {
+               const isVideo = url.toLowerCase().match(/\.(mp4|webm|ogg)$/);
+               return (
+                 <div key={i} style={{ width: 50, height: 50, borderRadius: 8, overflow: 'hidden', border: '1px solid var(--color-border)', flexShrink: 0, position: 'relative' }}>
+                   {isVideo ? (
+                     <video src={url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                   ) : (
+                     <img src={url} alt="preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                   )}
+                 </div>
+               )
+            })}
+          </div>
+        )}
         <div style={{
           display: 'flex', alignItems: 'center', gap: '0.5rem',
           background: 'var(--color-card)',
@@ -670,10 +700,7 @@ const renderText = (text, isUser) => {
           <button title="Voice message" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text)', fontSize: '1.1rem', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
             🎤
           </button>
-          {/* File icon */}
-          <button title="Attach file" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text)', fontSize: '1.1rem', padding: '0 2px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-            📎
-          </button>
+
           {/* Send */}
           <button
             onClick={sendMessage}

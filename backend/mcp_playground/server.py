@@ -1550,6 +1550,26 @@ mcp = FastMCP(
 
 import requests as _requests
 
+def _ensure_public_url(url: str) -> str:
+    """If the URL is local (localhost/127.0.0.1), upload it to tmpfiles.org for a temporary public link."""
+    if "127.0.0.1" not in url and "localhost" not in url:
+        return url
+    try:
+        r = _requests.get(url)
+        if r.status_code == 200:
+            filename = url.split("/")[-1]
+            files = {'file': (filename, r.content)}
+            up_r = _requests.post("https://tmpfiles.org/api/v1/upload", files=files)
+            if up_r.status_code == 200:
+                res = up_r.json()
+                public_url = res.get("data", {}).get("url", "")
+                if public_url:
+                    return public_url.replace("tmpfiles.org/", "tmpfiles.org/dl/")
+    except Exception as e:
+        import sys
+        print(f"Failed to make URL public via tmpfiles.org: {e}", file=sys.stderr)
+    return url
+
 META_ACCESS_TOKEN    = os.environ.get("META_ACCESS_TOKEN", "")
 META_PAGE_ID         = os.environ.get("META_PAGE_ID", "")
 INSTAGRAM_ACCOUNT_ID = os.environ.get("INSTAGRAM_ACCOUNT_ID", "")
@@ -1882,16 +1902,16 @@ def ig_get_post(media_id: str) -> dict:
 def ig_create_photo_post(image_url: str, caption: str = "") -> dict:
     """
     Create a new Instagram photo post.
-    image_url: publicly accessible URL of the image to post.
+    image_url: URL of the image to post (local localhost/127.0.0.1 URLs are fully supported and handled automatically).
     caption: post caption text (can include hashtags).
-    Note: image must be publicly accessible via HTTPS.
     """
     if not INSTAGRAM_ACCOUNT_ID:
         raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
 
     # Step 1: Create media container
+    public_url = _ensure_public_url(image_url)
     container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
-        "image_url": image_url,
+        "image_url": public_url,
         "caption":   caption,
     })
     container_id = container.get("id")
@@ -1909,14 +1929,15 @@ def ig_create_photo_post(image_url: str, caption: str = "") -> dict:
 def ig_create_video_post(video_url: str, caption: str = "") -> dict:
     """
     Create a new Instagram video/Reel post.
-    video_url: publicly accessible URL of the video to post.
+    video_url: URL of the video to post (local localhost URLs are fully supported).
     caption: post caption text.
     """
     if not INSTAGRAM_ACCOUNT_ID:
         raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
 
+    public_url = _ensure_public_url(video_url)
     container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
-        "video_url":  video_url,
+        "video_url":  public_url,
         "caption":    caption,
         "media_type": "REELS",
     })
@@ -2003,7 +2024,7 @@ def ig_create_scheduled_photo_post(
     """
     Schedule a new Instagram photo post.
     
-    image_url: publicly accessible HTTPS URL of the image.
+    image_url: HTTPS URL of the image (local localhost URLs are fully supported).
     caption: post caption text.
     scheduled_time: when to publish (datetime, ISO string, or Unix timestamp).
     
@@ -2016,9 +2037,10 @@ def ig_create_scheduled_photo_post(
     if not _validate_schedule_time(timestamp):
         return {"error": "scheduled_time must be between now and 75 days in the future"}
     
+    public_url = _ensure_public_url(image_url)
     # Step 1: Create media container with scheduling params
     container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
-        "image_url": image_url,
+        "image_url": public_url,
         "caption": caption,
         "published": False,
         "scheduled_publish_time": timestamp,
@@ -2052,7 +2074,7 @@ def ig_create_scheduled_video_post(
     """
     Schedule a new Instagram video/Reel post.
     
-    video_url: publicly accessible HTTPS URL of the video.
+    video_url: HTTPS URL of the video (local localhost URLs are fully supported).
     caption: post caption text.
     scheduled_time: when to publish.
     media_type: "REELS" (default), "IGTV", or "FEED".
@@ -2064,8 +2086,9 @@ def ig_create_scheduled_video_post(
     if not _validate_schedule_time(timestamp):
         return {"error": "scheduled_time must be between now and 75 days in the future"}
     
+    public_url = _ensure_public_url(video_url)
     container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
-        "video_url": video_url,
+        "video_url": public_url,
         "caption": caption,
         "media_type": media_type,
         "published": False,
@@ -2245,14 +2268,15 @@ def threads_post_text(text: str) -> dict:
 def threads_post_image(image_url: str, text: str = "") -> dict:
     """
     Post an image thread.
-    image_url: publicly accessible direct URL to image (jpg/png/gif/webp).
+    image_url: direct URL to image (jpg/png/gif/webp). Local localhost URLs are fully supported.
     text: optional caption (max 500 characters).
     """
     uid = _threads_uid()
 
+    public_url = _ensure_public_url(image_url)
     container = _threads_post(f"{uid}/threads", {
         "media_type": "IMAGE",
-        "image_url":  image_url,
+        "image_url":  public_url,
         "text":       text,
     })
     container_id = container.get("id")
@@ -2272,14 +2296,15 @@ def threads_post_image(image_url: str, text: str = "") -> dict:
 def threads_post_video(video_url: str, text: str = "") -> dict:
     """
     Post a video thread.
-    video_url: publicly accessible direct URL to video (mp4).
+    video_url: direct URL to video (mp4). Local localhost URLs are fully supported.
     text: optional caption (max 500 characters).
     """
     uid = _threads_uid()
 
+    public_url = _ensure_public_url(video_url)
     container = _threads_post(f"{uid}/threads", {
         "media_type": "VIDEO",
-        "video_url":  video_url,
+        "video_url":  public_url,
         "text":       text,
     })
     container_id = container.get("id")

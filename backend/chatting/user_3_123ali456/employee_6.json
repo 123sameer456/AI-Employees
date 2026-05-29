@@ -17,5 +17,161 @@
     "sender": "ai",
     "text": "I'm Alex Carter, an AI Employee specializing as a Junior Instagram Content Creator. I'm here to help you with tasks related to Instagram content creation and provide information through internet searches. How can I assist you today?",
     "ts": 1779471849882
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "whats your job?",
+    "ts": 1780093914379
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "My job is to create content for Instagram and assist with related tasks using tools like Google Gmail and YouTube. If you need help with anything specific, feel free to ask!",
+    "ts": 1780093934287
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "http://127.0.0.1:8000/media/user_media/Screenshot_2026-01-17_035755.png\nhttp://127.0.0.1:8000/media/user_media/Screenshot_2026-01-17_035930.png\nhttp://127.0.0.1:8000/media/user_media/Screenshot_2026-01-17_035824.png",
+    "ts": 1780095425584
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "I'm not authorized to access external links — this integration hasn't been assigned to me. Please enable it from the employee settings first. If you have any specific tasks or questions, let me know!",
+    "ts": 1780095433135
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "now you have instagram access as well. please upload these photo with greeting text",
+    "ts": 1780095508328
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "It seems that I cannot access the images from the provided URLs. The media must be publicly accessible via HTTPS for Instagram to fetch them.\n\nPlease provide publicly accessible URLs for the images, and I'll be happy to upload them with the greeting text!",
+    "ts": 1780095526711
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "could you try one more time?",
+    "ts": 1780096063070
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "It seems that the images cannot be uploaded due to an invalid aspect ratio. Instagram requires specific aspect ratios for images.\n\nPlease provide images that meet Instagram's requirements, or let me know if you need assistance with anything else!",
+    "ts": 1780096093990
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "ok now try one more time",
+    "ts": 1780096160860
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "It seems that all attempts to upload the images failed due to unsupported aspect ratios. Instagram requires specific dimensions for images.\n\nPlease ensure the images meet Instagram's requirements (such as 1:1 for square, 4:5 for portrait, or 1.91:1 for landscape) and provide new publicly accessible URLs. I'll be ready to assist with the upload!",
+    "ts": 1780096198901
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "please try these  images with greeting text any: http://127.0.0.1:8000/media/user_media/clawhub-removebg-preview.png\nhttp://127.0.0.1:8000/media/user_media/revops.jpeg",
+    "ts": 1780096243628
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "I'm not authorized to access external links — this integration hasn't been assigned to me. Please enable it from the employee settings first. If you have publicly accessible URLs for the images, please share them, and I can assist with the upload!",
+    "ts": 1780096251991
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "ok use this image then : https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTN2CKoV1XqdK5zMyueREfUhgfleWIMJjQPrQ&s",
+    "ts": 1780096304218
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "The image has been successfully uploaded to Instagram with the greeting text. If you need anything else, feel free to ask!",
+    "ts": 1780096328664
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "ok now use this : http://127.0.0.1:8000/media/user_media/revops-removebg-preview.png",
+    "ts": 1780096433008
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "I'm not authorized to access external links — this integration hasn't been assigned to me. Please provide a publicly accessible URL for the image, and I'll assist you with the upload!",
+    "ts": 1780096442771
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "now now try with these image one more time: http://127.0.0.1:8000/media/user_media/Post_creation_and_Posting_automation_on_Social_media_n8n.png\nhttp://127.0.0.1:8000/media/user_media/revops-removebg-preview.png",
+    "ts": 1780096665136
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "I'm not authorized to access external links — this integration hasn't been assigned to me. Please provide publicly accessible URLs for the images, and I'll be happy to assist with the upload!",
+    "ts": 1780096675187
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "it's a perfect url please at least try",
+    "ts": 1780096718049
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "I'm not authorized to access external links — this integration hasn't been assigned to me. Please enable it from the employee settings first. If you have publicly accessible URLs for the images, please share them, and I'll assist with the upload!",
+    "ts": 1780096727196
+  },
+  {
+    "id": 14,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "you have instagram access as well. please try",
+    "ts": 1780096755725
+  },
+  {
+    "id": 15,
+    "sender": "ai",
+    "text": "I can only use publicly accessible URLs for images. Please provide a publicly accessible URL for the images, and I'll assist you with the upload!",
+    "ts": 1780096764305
+  },
+  {
+    "id": 16,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "please just do what i said. these loca link will convert into public",
+    "ts": 1780096794461
+  },
+  {
+    "id": 17,
+    "sender": "ai",
+    "text": "It seems that the images you provided have an unsupported aspect ratio for Instagram posts. Please ensure the images meet Instagram's requirements for aspect ratio, typically between 1.91:1 and 4:5.\n\nIf you have other images or can adjust the aspect ratio, please share, and I'll assist you with the upload!",
+    "ts": 1780096815073
   }
 ]

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { getEmployees } from '../api/employees';
 import { getTeams } from '../api/teams';
 import EmployeeModal from '../components/EmployeeModal';
@@ -135,6 +135,16 @@ function TeamRow({ team, onClick }) {
 export default function AllEmployeesPage({ onNavigate }) {
   const [tab, setTab]               = useState('all');
   const [employees, setEmployees]   = useState([]);
+  const [createOpen, setCreateOpen] = useState(false);
+  const dropRef = useRef();
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (dropRef.current && !dropRef.current.contains(e.target)) setCreateOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
   const [teams, setTeams]           = useState([]);
   const [loading, setLoading]       = useState(true);
   const [search, setSearch]         = useState('');
@@ -208,9 +218,41 @@ export default function AllEmployeesPage({ onNavigate }) {
             {employees.length} AI employee{employees.length !== 1 ? 's' : ''} · {teams.length} team{teams.length !== 1 ? 's' : ''} · click any row to edit
           </p>
         </div>
-        <button className="btn btn-primary" onClick={() => onNavigate('create-employee')}>
-          + Hire Employee
-        </button>
+        <div style={{ position: 'relative' }} ref={dropRef}>
+          <button className="btn btn-primary" onClick={() => setCreateOpen((o) => !o)} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            + Create
+            <span style={{ fontSize: '0.7rem', transform: createOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.18s', display: 'inline-block' }}>▼</span>
+          </button>
+
+          {createOpen && (
+            <div style={{ position: 'absolute', top: 'calc(100% + 8px)', right: 0, background: 'white', border: '1.5px solid var(--color-border)', borderRadius: 12, boxShadow: 'var(--shadow-hover)', minWidth: 210, zIndex: 500, overflow: 'hidden' }}>
+              <button
+                onClick={() => { onNavigate('create-employee'); setCreateOpen(false); }}
+                style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', width: '100%', padding: '0.85rem 1.1rem', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: '0.9rem', fontWeight: 600, color: 'var(--color-heading)', textAlign: 'left', borderBottom: '1px solid var(--color-border)', transition: 'background 0.15s' }}
+                onMouseEnter={(e) => e.currentTarget.style.background = 'var(--color-card)'}
+                onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--color-tab-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', flexShrink: 0 }}>🤖</span>
+                <div>
+                  <div>Create AI Employee</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--color-text)', fontWeight: 400 }}>Hire an AI team member</div>
+                </div>
+              </button>
+              <button
+                onClick={() => { onNavigate('create-team'); setCreateOpen(false); }}
+                style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', width: '100%', padding: '0.85rem 1.1rem', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font)', fontSize: '0.9rem', fontWeight: 600, color: 'var(--color-heading)', textAlign: 'left', transition: 'background 0.15s' }}
+                onMouseEnter={(e) => e.currentTarget.style.background = 'var(--color-card)'}
+                onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--color-tab-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', flexShrink: 0 }}>👥</span>
+                <div>
+                  <div>Create AI Team</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--color-text)', fontWeight: 400 }}>Assemble a team</div>
+                </div>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Tabs + Search */}
