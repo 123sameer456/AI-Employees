@@ -173,5 +173,70 @@
     "sender": "ai",
     "text": "It seems that the images you provided have an unsupported aspect ratio for Instagram posts. Please ensure the images meet Instagram's requirements for aspect ratio, typically between 1.91:1 and 4:5.\n\nIf you have other images or can adjust the aspect ratio, please share, and I'll assist you with the upload!",
     "ts": 1780096815073
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "ok please post on a instagram as a carosuel post using with these images with some info about emojis, because these images are emojis faces: https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQCs0W3xNunj7vOnaKBt9EXNoOldANmlJIp6A&s , https://www.shutterstock.com/image-photo/create-3drendered-smiley-face-emoji-260nw-2620378053.jpg , https://static.vecteezy.com/system/resources/thumbnails/008/734/498/small_2x/happy-smiley-emoticon-face-vector.jpg , https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSuhaIim0rNp4fCa-cs0YF3IMfRQYVznm9-Yg&s",
+    "ts": 1780181852751
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "It seems there was an issue with posting to Instagram due to a missing account configuration. Please ensure that the Instagram account is properly set up for posting. Once that's resolved, I can assist with the carousel post.",
+    "ts": 1780181874382
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "ok post as single",
+    "ts": 1780181894060
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "It seems there is an issue with posting to Instagram due to account configuration. Please check that the Instagram account is properly set up for posting. Once resolved, I can assist you further.",
+    "ts": 1780181904743
+  },
+  {
+    "id": 14,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "ok now it's resolved. try again",
+    "ts": 1780181964041
+  },
+  {
+    "id": 15,
+    "sender": "ai",
+    "text": "All images have been successfully posted to Instagram as single posts! Here’s a quick summary:\n\n1. **Post 1**: Emoji face with the caption about expressing joy.\n2. **Post 2**: Smiley face encouraging interaction.\n3. **Post 3**: Happy emoji promoting happiness.\n4. **Post 4**: Vibrant emoji faces inviting expressions.\n\nIf you need anything else, feel free to ask!",
+    "ts": 1780181993604
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "make a post again with making pros n cons heading in a funny style and use bold and italic on some words and use above image again and post again. use one image only",
+    "ts": 1780185650930
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "The post has been successfully created on Instagram with the caption highlighting the pros and cons of emojis in a fun style! If you need any more assistance or another post, just let me know!",
+    "ts": 1780185671333
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "great. post once again",
+    "ts": 1780185850150
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "The post has been successfully created on Instagram with the pros and cons of emojis presented in a fun style! If you need anything else or another post, just let me know!",
+    "ts": 1780185870540
   }
 ]

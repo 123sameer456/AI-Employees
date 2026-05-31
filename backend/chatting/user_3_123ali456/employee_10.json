@@ -1,0 +1,34 @@
+[
+  {
+    "id": 1,
+    "sender": "ai",
+    "text": "Hello! I'm Jessica Harrison. How can I assist you today?",
+    "ts": 1780182318839
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "please make a post about happy emoji and post with this image on thread: https://png.pngtree.com/png-clipart/20241230/original/pngtree-playful-smiley-face-clipart-showcasing-a-happy-emoji-suitable-for-use-png-image_18320685.png",
+    "ts": 1780182355107
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "It seems I'm unable to post the image due to a technical issue. However, I can still create a text-only post about the happy emoji. Would you like me to do that?",
+    "ts": 1780182366145
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "please try with this image https://www.shutterstock.com/image-vector/smiley-vector-happy-face-260nw-408014413.jpg",
+    "ts": 1780182464981
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "It seems there was an issue with posting the image. The URL might not be directly accessible for posting. \n\nWould you like to provide another image link or just create a text-only post about the happy emoji?",
+    "ts": 1780182473482
+  }
+]

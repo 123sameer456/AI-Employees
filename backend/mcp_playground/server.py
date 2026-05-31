@@ -1550,25 +1550,97 @@ mcp = FastMCP(
 
 import requests as _requests
 
-def _ensure_public_url(url: str) -> str:
-    """If the URL is local (localhost/127.0.0.1), upload it to tmpfiles.org for a temporary public link."""
-    if "127.0.0.1" not in url and "localhost" not in url:
-        return url
-    try:
-        r = _requests.get(url)
-        if r.status_code == 200:
-            filename = url.split("/")[-1]
-            files = {'file': (filename, r.content)}
-            up_r = _requests.post("https://tmpfiles.org/api/v1/upload", files=files)
-            if up_r.status_code == 200:
-                res = up_r.json()
-                public_url = res.get("data", {}).get("url", "")
-                if public_url:
-                    return public_url.replace("tmpfiles.org/", "tmpfiles.org/dl/")
-    except Exception as e:
-        import sys
-        print(f"Failed to make URL public via tmpfiles.org: {e}", file=sys.stderr)
-    return url
+# ── Markdown → Social Media Text Converter ────────────────────────────────────
+
+def _to_unicode_bold(text: str) -> str:
+    """Convert ASCII letters/digits to Unicode Mathematical Sans-Serif Bold."""
+    result = []
+    for ch in text:
+        if 'A' <= ch <= 'Z':
+            result.append(chr(0x1D5D4 + ord(ch) - ord('A')))  # 𝗔–𝗭
+        elif 'a' <= ch <= 'z':
+            result.append(chr(0x1D5EE + ord(ch) - ord('a')))  # 𝗮–𝘇
+        elif '0' <= ch <= '9':
+            result.append(chr(0x1D7EC + ord(ch) - ord('0')))  # 𝟬–𝟵
+        else:
+            result.append(ch)
+    return ''.join(result)
+
+
+def _to_unicode_italic(text: str) -> str:
+    """Convert ASCII letters to Unicode Mathematical Sans-Serif Italic."""
+    result = []
+    for ch in text:
+        if 'A' <= ch <= 'Z':
+            result.append(chr(0x1D608 + ord(ch) - ord('A')))  # 𝘈–𝘡
+        elif 'a' <= ch <= 'z':
+            result.append(chr(0x1D622 + ord(ch) - ord('a')))  # 𝘢–𝘻
+        else:
+            result.append(ch)
+    return ''.join(result)
+
+
+def _md_to_social(text: str) -> str:
+    """
+    Convert Markdown-formatted text to plain social-media-friendly text.
+    - **bold** / __bold__  →  Unicode bold characters (render on all platforms)
+    - *italic* / _italic_  →  Unicode italic characters
+    - # / ## / ### headings →  UPPERCASED line (no # symbol)
+    - ~~strikethrough~~     →  plain text
+    - `inline code`         →  plain text
+    - ```code block```      →  plain text (indented)
+    - [text](url)           →  text (link text only)
+    - ---  horizontal rule  →  blank line
+    - - / * bullet items    →  • bullet items
+    - 1. ordered list       →  kept as-is
+    """
+    import re
+
+    # Code blocks first (before other processing)
+    def _strip_code_block(m):
+        inner = m.group(0).replace('```', '').strip()
+        return '\n'.join('    ' + line for line in inner.splitlines())
+    text = re.sub(r'```[\w]*\n?([\s\S]*?)```', _strip_code_block, text)
+
+    # Bold+italic combined ***text***
+    text = re.sub(r'\*{3}(.*?)\*{3}',
+                  lambda m: _to_unicode_bold(_to_unicode_italic(m.group(1))), text)
+
+    # Bold: **text** or __text__
+    text = re.sub(r'\*\*(.*?)\*\*', lambda m: _to_unicode_bold(m.group(1)), text)
+    text = re.sub(r'__(.*?)__',    lambda m: _to_unicode_bold(m.group(1)), text)
+
+    # Italic: *text* or _text_ (must come after bold)
+    text = re.sub(r'\*(.*?)\*', lambda m: _to_unicode_italic(m.group(1)), text)
+    text = re.sub(r'_(.*?)_',   lambda m: _to_unicode_italic(m.group(1)), text)
+
+    # Headings: ### Foo → FOO
+    text = re.sub(r'^#{1,6}\s+(.+)$',
+                  lambda m: m.group(1).upper(), text, flags=re.MULTILINE)
+
+    # Strikethrough
+    text = re.sub(r'~~(.*?)~~', r'\1', text)
+
+    # Inline code
+    text = re.sub(r'`(.*?)`', r'\1', text)
+
+    # Image markdown: ![alt](url) → strip entirely (images posted via image_url param)
+    text = re.sub(r'!\[[^\]]*\]\([^)]+\)', '', text)
+
+    # Links: [text](url) → text
+    text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)
+
+    # Horizontal rules → blank line
+    text = re.sub(r'^[-*_]{3,}\s*$', '', text, flags=re.MULTILINE)
+
+    # Bullet points: - item or * item → • item
+    text = re.sub(r'^[ \t]*[-*]\s+', '• ', text, flags=re.MULTILINE)
+
+    # Collapse 3+ blank lines to 2
+    text = re.sub(r'\n{3,}', '\n\n', text)
+
+    return text.strip()
+
 
 META_ACCESS_TOKEN    = os.environ.get("META_ACCESS_TOKEN", "")
 META_PAGE_ID         = os.environ.get("META_PAGE_ID", "")
@@ -1663,7 +1735,7 @@ def fb_create_post(message: str, link: str = None) -> dict:
     link: optional URL to attach to the post.
     """
     _check_meta_env()
-    data = {"message": message}
+    data = {"message": _md_to_social(message)}
     if link:
         data["link"] = link
     return _meta_post(f"{META_PAGE_ID}/feed", data)
@@ -1786,7 +1858,7 @@ def fb_create_scheduled_post(
         return {"error": "scheduled_time must be between now and 75 days in the future"}
     
     data = {
-        "message": message,
+        "message": _md_to_social(message),
         "published": False,
         "scheduled_publish_time": timestamp,
     }
@@ -1909,10 +1981,9 @@ def ig_create_photo_post(image_url: str, caption: str = "") -> dict:
         raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
 
     # Step 1: Create media container
-    public_url = _ensure_public_url(image_url)
     container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
-        "image_url": public_url,
-        "caption":   caption,
+        "image_url": image_url,
+        "caption":   _md_to_social(caption),
     })
     container_id = container.get("id")
     if not container_id:
@@ -1935,10 +2006,9 @@ def ig_create_video_post(video_url: str, caption: str = "") -> dict:
     if not INSTAGRAM_ACCOUNT_ID:
         raise ValueError("INSTAGRAM_ACCOUNT_ID env variable not set.")
 
-    public_url = _ensure_public_url(video_url)
     container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
-        "video_url":  public_url,
-        "caption":    caption,
+        "video_url":  video_url,
+        "caption":    _md_to_social(caption),
         "media_type": "REELS",
     })
     container_id = container.get("id")
@@ -2037,11 +2107,10 @@ def ig_create_scheduled_photo_post(
     if not _validate_schedule_time(timestamp):
         return {"error": "scheduled_time must be between now and 75 days in the future"}
     
-    public_url = _ensure_public_url(image_url)
     # Step 1: Create media container with scheduling params
     container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
-        "image_url": public_url,
-        "caption": caption,
+        "image_url": image_url,
+        "caption": _md_to_social(caption),
         "published": False,
         "scheduled_publish_time": timestamp,
     })
@@ -2086,10 +2155,9 @@ def ig_create_scheduled_video_post(
     if not _validate_schedule_time(timestamp):
         return {"error": "scheduled_time must be between now and 75 days in the future"}
     
-    public_url = _ensure_public_url(video_url)
     container = _meta_post(f"{INSTAGRAM_ACCOUNT_ID}/media", {
-        "video_url": public_url,
-        "caption": caption,
+        "video_url": video_url,
+        "caption": _md_to_social(caption),
         "media_type": media_type,
         "published": False,
         "scheduled_publish_time": timestamp,
@@ -2249,7 +2317,7 @@ def threads_post_text(text: str) -> dict:
     # Step 1: Create media container
     container = _threads_post(f"{uid}/threads", {
         "media_type": "TEXT",
-        "text":       text,
+        "text":       _md_to_social(text),
     })
     container_id = container.get("id")
     if not container_id:
@@ -2273,11 +2341,10 @@ def threads_post_image(image_url: str, text: str = "") -> dict:
     """
     uid = _threads_uid()
 
-    public_url = _ensure_public_url(image_url)
     container = _threads_post(f"{uid}/threads", {
         "media_type": "IMAGE",
-        "image_url":  public_url,
-        "text":       text,
+        "image_url":  image_url,
+        "text":       _md_to_social(text),
     })
     container_id = container.get("id")
     if not container_id:
@@ -2301,11 +2368,10 @@ def threads_post_video(video_url: str, text: str = "") -> dict:
     """
     uid = _threads_uid()
 
-    public_url = _ensure_public_url(video_url)
     container = _threads_post(f"{uid}/threads", {
         "media_type": "VIDEO",
-        "video_url":  public_url,
-        "text":       text,
+        "video_url":  video_url,
+        "text":       _md_to_social(text),
     })
     container_id = container.get("id")
     if not container_id:
@@ -2631,7 +2697,7 @@ def linkedin_create_post(text: str, visibility: str = "PUBLIC") -> dict:
         "lifecycleState": "PUBLISHED",
         "specificContent": {
             "com.linkedin.ugc.ShareContent": {
-                "shareCommentary":    {"text": text},
+                "shareCommentary":    {"text": _md_to_social(text)},
                 "shareMediaCategory": "NONE",
             }
         },
@@ -2679,7 +2745,7 @@ def linkedin_create_post_with_link(
         "lifecycleState": "PUBLISHED",
         "specificContent": {
             "com.linkedin.ugc.ShareContent": {
-                "shareCommentary":    {"text": text},
+                "shareCommentary":    {"text": _md_to_social(text)},
                 "shareMediaCategory": "ARTICLE",
                 "media":              [media],
             }
@@ -2788,7 +2854,7 @@ def linkedin_post_as_company(
         "lifecycleState": "PUBLISHED",
         "specificContent": {
             "com.linkedin.ugc.ShareContent": {
-                "shareCommentary":    {"text": text},
+                "shareCommentary":    {"text": _md_to_social(text)},
                 "shareMediaCategory": "NONE",
             }
         },
