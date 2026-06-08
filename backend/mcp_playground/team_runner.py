@@ -131,11 +131,36 @@ async def _run_employee_async(
             model_settings=ModelSettings(temperature=0.2),
             mcp_servers=[server],
         )
-        result = await Runner.run(
-            starting_agent=agent,
-            input=messages,
-            max_turns=10,
-        )
+        try:
+            result = await Runner.run(starting_agent=agent, input=messages, max_turns=10)
+        except Exception as e:
+            # Fallback to Gemini if OpenAI fails
+            from openai import AsyncOpenAI
+            from agents import OpenAIChatCompletionsModel
+            import os
+            try:
+                from agents import set_tracing_disabled
+                set_tracing_disabled(disabled=True)
+            except ImportError:
+                pass
+
+            gemini_client = AsyncOpenAI(
+                base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+                api_key=os.environ.get("GOOGLE_API_KEY", "")
+            )
+            gemini_model = OpenAIChatCompletionsModel(
+                model="gemini-1.5-flash",
+                openai_client=gemini_client
+            )
+            
+            fallback_agent = Agent(
+                name=employee["name"],
+                instructions=_employee_system_prompt(employee),
+                model=gemini_model,
+                model_settings=ModelSettings(temperature=0.2),
+                mcp_servers=[server],
+            )
+            result = await Runner.run(starting_agent=fallback_agent, input=messages, max_turns=10)
 
     return result.final_output or f"@{employee['name']} completed the task."
 

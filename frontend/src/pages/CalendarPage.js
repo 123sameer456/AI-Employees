@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -8,27 +8,21 @@ const MONTH_NAMES  = [
   'July','August','September','October','November','December',
 ];
 
-// ─── Static sample events (replace with API data later) ──────────────────────
-
-const SAMPLE_EVENTS = [
-  { id: 1,  date: '2026-04-08', title: 'Team Standup',          type: 'meeting',  time: '9:00 AM',  color: '#6C7FD8' },
-  { id: 2,  date: '2026-04-08', title: 'Review Q2 Strategy',    type: 'task',     time: '11:00 AM', color: '#5ECFB1' },
-  { id: 2,  date: '2026-04-08', title: 'Review Q2 Strategy',    type: 'task',     time: '11:00 AM', color: '#5ECFB1' },
-  { id: 3,  date: '2026-04-10', title: 'Client Demo — CraftPay', type: 'meeting', time: '2:00 PM',  color: '#F5A623' },
-  { id: 4,  date: '2026-04-14', title: 'AI Employee Sprint',     type: 'task',     time: '10:00 AM', color: '#6C7FD8' },
-  { id: 5,  date: '2026-04-15', title: 'Compliance Review',      type: 'deadline', time: '5:00 PM',  color: '#E85D75' },
-  { id: 6,  date: '2026-04-17', title: 'Onboarding Call',        type: 'meeting',  time: '3:00 PM',  color: '#6C7FD8' },
-  { id: 7,  date: '2026-04-21', title: 'ASIC Filing Deadline',   type: 'deadline', time: 'All day',  color: '#E85D75' },
-  { id: 8,  date: '2026-04-22', title: 'Team Sync',              type: 'meeting',  time: '9:30 AM',  color: '#6C7FD8' },
-  { id: 9,  date: '2026-04-24', title: 'Deploy v2.1',            type: 'task',     time: '12:00 PM', color: '#5ECFB1' },
-  { id: 10, date: '2026-04-28', title: 'Monthly Retrospective',  type: 'meeting',  time: '4:00 PM',  color: '#6C7FD8' },
-  { id: 11, date: '2026-04-30', title: 'LinkedIn Content Drop',  type: 'task',     time: '10:00 AM', color: '#5ECFB1' },
-];
+const PLATFORM_COLORS = {
+  facebook: '#1877F2',
+  instagram: '#E1306C',
+  youtube: '#FF0000',
+  threads: '#000000',
+  linkedin: '#0A66C2',
+  default: '#6C7FD8'
+};
 
 const TYPE_LABELS = {
-  meeting:  { label: 'Meeting',  bg: 'rgba(108,127,216,0.12)', text: '#6C7FD8'  },
-  task:     { label: 'Task',     bg: 'rgba(94,207,177,0.12)',  text: '#3BAF8E'  },
-  deadline: { label: 'Deadline', bg: 'rgba(232,93,117,0.12)',  text: '#E85D75'  },
+  posted:    { label: 'Posted',    bg: 'rgba(94,207,177,0.12)', text: '#3BAF8E'  },
+  scheduled: { label: 'Scheduled', bg: 'rgba(245,166,35,0.12)', text: '#F5A623'  },
+  meeting:   { label: 'Meeting',   bg: 'rgba(108,127,216,0.12)', text: '#6C7FD8' },
+  task:      { label: 'Task',      bg: 'rgba(94,207,177,0.12)',  text: '#3BAF8E' },
+  deadline:  { label: 'Deadline',  bg: 'rgba(232,93,117,0.12)',  text: '#E85D75' },
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -50,21 +44,29 @@ function isToday(year, month, day) {
   return t.getFullYear() === year && t.getMonth() === month && t.getDate() === day;
 }
 
+function formatPlatformName(platform) {
+  if (!platform) return 'Social';
+  return platform.charAt(0).toUpperCase() + platform.slice(1);
+}
+
 // ─── Mini Event Pill ──────────────────────────────────────────────────────────
 
 function EventPill({ event, onClick }) {
+  const platform = event.platform ? event.platform.toLowerCase() : 'default';
+  const color = PLATFORM_COLORS[platform] || PLATFORM_COLORS.default;
+  
   return (
     <div
       onClick={(e) => { e.stopPropagation(); onClick(event); }}
       title={`${event.time} — ${event.title}`}
       style={{
-        background: event.color + '22',
-        borderLeft: `3px solid ${event.color}`,
+        background: color + '22',
+        borderLeft: `3px solid ${color}`,
         borderRadius: '0 5px 5px 0',
         padding: '2px 6px',
         fontSize: '0.68rem',
         fontWeight: 600,
-        color: event.color,
+        color: color,
         whiteSpace: 'nowrap',
         overflow: 'hidden',
         textOverflow: 'ellipsis',
@@ -76,7 +78,7 @@ function EventPill({ event, onClick }) {
       onMouseEnter={(e) => e.currentTarget.style.opacity = '0.75'}
       onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
     >
-      {event.title}
+      {event.status === 'scheduled' ? '⏳ ' : ''}{event.title}
     </div>
   );
 }
@@ -85,7 +87,11 @@ function EventPill({ event, onClick }) {
 
 function EventModal({ event, onClose }) {
   if (!event) return null;
-  const typeInfo = TYPE_LABELS[event.type] || TYPE_LABELS.task;
+  const statusKey = event.status || event.type || 'task';
+  const typeInfo = TYPE_LABELS[statusKey] || TYPE_LABELS.task;
+  const platform = event.platform ? event.platform.toLowerCase() : 'default';
+  const color = PLATFORM_COLORS[platform] || PLATFORM_COLORS.default;
+
   return (
     <div
       onClick={onClose}
@@ -100,13 +106,13 @@ function EventModal({ event, onClose }) {
         style={{
           background: 'white', borderRadius: 18,
           boxShadow: '0 12px 48px rgba(30,37,87,0.18)',
-          padding: '1.75rem 2rem', minWidth: 320, maxWidth: 400,
+          padding: '1.75rem 2rem', minWidth: 320, maxWidth: 450,
           border: '1.5px solid var(--color-border)',
           animation: 'modalIn 0.2s ease',
         }}
       >
         {/* Color bar */}
-        <div style={{ width: '100%', height: 5, borderRadius: 4, background: event.color, marginBottom: '1.25rem' }} />
+        <div style={{ width: '100%', height: 5, borderRadius: 4, background: color, marginBottom: '1.25rem' }} />
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
           <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--color-heading)', lineHeight: 1.3, flex: 1 }}>
@@ -127,6 +133,12 @@ function EventModal({ event, onClose }) {
             <span>🕐</span>
             <span>{event.time}</span>
           </div>
+          {event.platform && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', color: 'var(--color-text)' }}>
+              <span>🌐</span>
+              <span style={{ fontWeight: 600, color: color }}>{formatPlatformName(event.platform)}</span>
+            </div>
+          )}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <span style={{ fontSize: '0.875rem', color: 'var(--color-text)' }}>🏷</span>
             <span style={{
@@ -136,81 +148,17 @@ function EventModal({ event, onClose }) {
               {typeInfo.label}
             </span>
           </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
-// ─── Upcoming Events Sidebar ──────────────────────────────────────────────────
-
-function UpcomingSidebar({ events, onEventClick, today }) {
-  const upcoming = [...events]
-    .filter(e => e.date >= today)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 8);
-
-  return (
-    <div style={{
-      width: 240, flexShrink: 0,
-      background: 'white',
-      border: '1.5px solid var(--color-border)',
-      borderRadius: 16, padding: '1.25rem 1rem',
-      display: 'flex', flexDirection: 'column', gap: '0.5rem',
-      height: 'fit-content',
-    }}>
-      <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--color-heading)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-        📌 Upcoming
-      </div>
-      {upcoming.length === 0 && (
-        <div style={{ fontSize: '0.8rem', color: 'var(--color-text)', textAlign: 'center', padding: '1rem 0' }}>
-          No upcoming events
-        </div>
-      )}
-      {upcoming.map(event => {
-        const typeInfo = TYPE_LABELS[event.type] || TYPE_LABELS.task;
-        const [, month, day] = event.date.split('-');
-        return (
-          <div
-            key={event.id}
-            onClick={() => onEventClick(event)}
-            style={{
-              display: 'flex', gap: '0.65rem', alignItems: 'flex-start',
-              padding: '0.6rem 0.65rem', borderRadius: 10,
-              cursor: 'pointer', transition: 'background 0.15s',
-              border: '1px solid var(--color-border)',
-            }}
-            onMouseEnter={e => e.currentTarget.style.background = 'var(--color-card)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-          >
-            {/* Date badge */}
-            <div style={{
-              width: 36, flexShrink: 0, textAlign: 'center',
-              background: 'var(--color-tab-bg)', borderRadius: 8, padding: '3px 0',
-            }}>
-              <div style={{ fontSize: '0.6rem', fontWeight: 700, color: 'var(--color-primary)', textTransform: 'uppercase', lineHeight: 1 }}>
-                {MONTH_NAMES[parseInt(month, 10) - 1]?.slice(0, 3)}
-              </div>
-              <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--color-heading)', lineHeight: 1.2 }}>
-                {parseInt(day, 10)}
+          {event.content && (
+            <div style={{ marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid var(--color-border)' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text)', marginBottom: '0.3rem' }}>Content:</div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--color-strong)', lineHeight: 1.5, background: 'var(--color-card)', padding: '0.5rem', borderRadius: 8, whiteSpace: 'pre-wrap' }}>
+                {event.content}
               </div>
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--color-heading)', lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {event.title}
-              </div>
-              <div style={{ fontSize: '0.7rem', color: 'var(--color-text)', marginTop: 1 }}>{event.time}</div>
-              <span style={{
-                display: 'inline-block', marginTop: 3,
-                fontSize: '0.65rem', fontWeight: 700, padding: '1px 7px',
-                borderRadius: 20, background: typeInfo.bg, color: typeInfo.text,
-              }}>
-                {typeInfo.label}
-              </span>
-            </div>
-          </div>
-        );
-      })}
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -226,13 +174,48 @@ export default function CalendarPage() {
   const [selectedDay,  setSelectedDay]  = useState(null);
   const [activeEvent,  setActiveEvent]  = useState(null);
   const [filterType,   setFilterType]   = useState('all');
+  const [events,       setEvents]       = useState([]);
+
+  useEffect(() => {
+    // Fetch social posts from the new backend API
+    const fetchPosts = async () => {
+      try {
+        const res = await fetch('/api/chat/social_posts/', {
+          headers: {
+            'Authorization': 'Token ' + localStorage.getItem('token') // Adjust based on auth logic
+          }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          // Map backend format to event format
+          const formatted = data.map((post, index) => {
+            return {
+              id: `post_${index}`,
+              date: post.schedule_date || post.date,
+              time: post.schedule_time || post.time,
+              title: `${formatPlatformName(post.platform)} Post`,
+              type: 'social',
+              status: post.status, // 'posted' or 'scheduled'
+              platform: post.platform,
+              content: post.content,
+              color: PLATFORM_COLORS[post.platform.toLowerCase()] || PLATFORM_COLORS.default
+            };
+          });
+          setEvents(formatted);
+        }
+      } catch (e) {
+        console.error("Failed to fetch social posts", e);
+      }
+    };
+    fetchPosts();
+  }, []);
 
   const daysInMonth  = getDaysInMonth(currentYear, currentMonth);
   const firstDayOfWk = getFirstDayOfWeek(currentYear, currentMonth);
 
   const filteredEvents = filterType === 'all'
-    ? SAMPLE_EVENTS
-    : SAMPLE_EVENTS.filter(e => e.type === filterType);
+    ? events
+    : events.filter(e => e.status === filterType);
 
   const eventsForDay = (day) => {
     const ds = toDateStr(currentYear, currentMonth, day);
@@ -265,14 +248,23 @@ export default function CalendarPage() {
     return (day >= 1 && day <= daysInMonth) ? day : null;
   });
 
-  // Stats
+  // Stats for this month
   const monthEvents = filteredEvents.filter(e => {
+    if (!e.date) return false;
     const [y, m] = e.date.split('-');
     return parseInt(y) === currentYear && parseInt(m) - 1 === currentMonth;
   });
-  const meetingCount  = monthEvents.filter(e => e.type === 'meeting').length;
-  const taskCount     = monthEvents.filter(e => e.type === 'task').length;
-  const deadlineCount = monthEvents.filter(e => e.type === 'deadline').length;
+
+  const countByPlatform = (platform) => {
+    return monthEvents.filter(e => e.platform && e.platform.toLowerCase() === platform).length;
+  };
+
+  const fbCount = countByPlatform('facebook');
+  const igCount = countByPlatform('instagram');
+  const ytCount = countByPlatform('youtube');
+  const thCount = countByPlatform('threads');
+  const liCount = countByPlatform('linkedin');
+  const totalCount = monthEvents.length;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 64px)', overflow: 'hidden', background: 'linear-gradient(135deg, #FAFBFF 0%, #EEF1FF 50%, #F5F0FF 100%)' }}>
@@ -285,13 +277,17 @@ export default function CalendarPage() {
               📅 Calendar
             </h1>
             <div style={{ fontSize: '0.82rem', color: 'var(--color-text)', marginTop: 2 }}>
-              Schedule · Meetings · Deadlines
+              Social Media Posts · Scheduled & Posted
             </div>
           </div>
 
           {/* Filter pills */}
           <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-            {[['all', 'All', '#6C7FD8'], ['meeting', 'Meetings', '#6C7FD8'], ['task', 'Tasks', '#3BAF8E'], ['deadline', 'Deadlines', '#E85D75']].map(([type, label, color]) => (
+            {[
+              ['all', 'All', '#6C7FD8'], 
+              ['posted', 'Posted', '#3BAF8E'], 
+              ['scheduled', 'Scheduled', '#F5A623']
+            ].map(([type, label, color]) => (
               <button
                 key={type}
                 onClick={() => setFilterType(type)}
@@ -311,13 +307,15 @@ export default function CalendarPage() {
           </div>
         </div>
 
-        {/* Stats bar */}
+        {/* Stats bar - updated with Social Media platforms */}
         <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.9rem', flexWrap: 'wrap' }}>
           {[
-            { label: 'This Month', value: monthEvents.length, icon: '📆', color: 'var(--color-primary)' },
-            { label: 'Meetings',   value: meetingCount,        icon: '🤝', color: '#6C7FD8' },
-            { label: 'Tasks',      value: taskCount,           icon: '✅', color: '#3BAF8E' },
-            { label: 'Deadlines',  value: deadlineCount,       icon: '🔴', color: '#E85D75' },
+            { label: 'Total This Month', value: totalCount, icon: '📅', color: 'var(--color-heading)' },
+            { label: 'Facebook', value: fbCount, icon: '📘', color: PLATFORM_COLORS.facebook },
+            { label: 'Instagram', value: igCount, icon: '📸', color: PLATFORM_COLORS.instagram },
+            { label: 'YouTube', value: ytCount, icon: '▶️', color: PLATFORM_COLORS.youtube },
+            { label: 'Threads', value: thCount, icon: '🧵', color: PLATFORM_COLORS.threads },
+            { label: 'LinkedIn', value: liCount, icon: '💼', color: PLATFORM_COLORS.linkedin },
           ].map(stat => (
             <div key={stat.label} style={{
               background: 'white', border: '1.5px solid var(--color-border)',
@@ -390,7 +388,7 @@ export default function CalendarPage() {
               const todayCell   = isToday(currentYear, currentMonth, day);
               const selectedCell = selectedDay === day;
               const isWeekend   = (idx % 7 === 0 || idx % 7 === 6);
-              const MAX_VISIBLE  = 2;
+              const MAX_VISIBLE  = 3;
               const extraCount   = dayEvents.length - MAX_VISIBLE;
 
               return (
@@ -441,22 +439,31 @@ export default function CalendarPage() {
 
         {/* ── Right Sidebar ── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', width: 240, flexShrink: 0, overflowY: 'auto' }}>
+          
+          <div style={{
+            background: 'white', border: '1.5px solid var(--color-border)',
+            borderRadius: 16, padding: '1rem', minHeight: 150
+          }}>
+            <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--color-heading)', marginBottom: '0.65rem' }}>
+              {selectedDay ? `${MONTH_NAMES[currentMonth]} ${selectedDay}` : 'Today\'s Events'}
+            </div>
+            
+            {(() => {
+              const displayEvents = selectedDay ? selectedEvents : eventsForDay(today.getDate()).filter(e => currentMonth === today.getMonth() && currentYear === today.getFullYear());
+              
+              if (displayEvents.length === 0) {
+                return (
+                  <div style={{ fontSize: '0.8rem', color: 'var(--color-text)', textAlign: 'center', padding: '0.75rem 0' }}>
+                    No events {selectedDay ? 'this day' : 'today'}
+                  </div>
+                );
+              }
 
-          {/* Selected day panel */}
-          {selectedDay && (
-            <div style={{
-              background: 'white', border: '1.5px solid var(--color-border)',
-              borderRadius: 16, padding: '1rem',
-            }}>
-              <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--color-heading)', marginBottom: '0.65rem' }}>
-                {MONTH_NAMES[currentMonth]} {selectedDay}
-              </div>
-              {selectedEvents.length === 0 ? (
-                <div style={{ fontSize: '0.8rem', color: 'var(--color-text)', textAlign: 'center', padding: '0.75rem 0' }}>
-                  No events this day
-                </div>
-              ) : selectedEvents.map(ev => {
-                const typeInfo = TYPE_LABELS[ev.type] || TYPE_LABELS.task;
+              return displayEvents.map(ev => {
+                const statusKey = ev.status || ev.type || 'task';
+                const typeInfo = TYPE_LABELS[statusKey] || TYPE_LABELS.task;
+                const platformColor = ev.color || PLATFORM_COLORS.default;
+                
                 return (
                   <div
                     key={ev.id}
@@ -464,7 +471,7 @@ export default function CalendarPage() {
                     style={{
                       display: 'flex', alignItems: 'flex-start', gap: '0.5rem',
                       padding: '0.55rem 0.6rem', borderRadius: 10, cursor: 'pointer',
-                      borderLeft: `3px solid ${ev.color}`, background: ev.color + '0D',
+                      borderLeft: `3px solid ${platformColor}`, background: platformColor + '0D',
                       marginBottom: '0.4rem', transition: 'opacity 0.15s',
                     }}
                     onMouseEnter={e => e.currentTarget.style.opacity = '0.8'}
@@ -479,12 +486,9 @@ export default function CalendarPage() {
                     </div>
                   </div>
                 );
-              })}
-            </div>
-          )}
-
-          {/* Upcoming sidebar */}
-          <UpcomingSidebar events={filteredEvents} onEventClick={setActiveEvent} today={todayStr} />
+              });
+            })()}
+          </div>
         </div>
       </div>
 

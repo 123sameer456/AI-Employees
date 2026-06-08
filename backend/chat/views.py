@@ -89,6 +89,10 @@ def agent_reply(request, chat_key):
         else:
             platform_keys = {}
 
+        user_dir = CHAT_DIR / f"user_{request.user.id}_{''.join(c for c in request.user.username if c.isalnum() or c in ('_','-'))}"
+        user_dir.mkdir(parents=True, exist_ok=True)
+        platform_keys["USER_CHAT_DIR"] = str(user_dir)
+
         # Build employee_data if an employee_id was supplied
         employee_data = None
         if employee_id:
@@ -166,6 +170,10 @@ def team_agent_reply(request, chat_key):
             }
         else:
             platform_keys = {}
+
+        user_dir = CHAT_DIR / f"user_{request.user.id}_{''.join(c for c in request.user.username if c.isalnum() or c in ('_','-'))}"
+        user_dir.mkdir(parents=True, exist_ok=True)
+        platform_keys["USER_CHAT_DIR"] = str(user_dir)
 
         # Fetch team from DB
         from integrations.models import AITeam, AIEmployee
@@ -263,3 +271,23 @@ def team_agent_reply(request, chat_key):
     except Exception as e:
         import traceback
         return JsonResponse({"error": str(e)[:300], "trace": traceback.format_exc()[-500:]}, status=500)
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def social_posts(request):
+    """
+    Returns the list of social media posts (instant and scheduled)
+    from the user's social_posts.json file.
+    """
+    user_dir = CHAT_DIR / f"user_{request.user.id}_{''.join(c for c in request.user.username if c.isalnum() or c in ('_','-'))}"
+    posts_file = user_dir / "social_posts.json"
+    
+    if not posts_file.exists():
+        return JsonResponse([], safe=False)
+        
+    try:
+        with open(posts_file, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return JsonResponse(data, safe=False)
+    except Exception as e:
+        return JsonResponse({"error": "Failed to read social posts", "details": str(e)}, status=500)

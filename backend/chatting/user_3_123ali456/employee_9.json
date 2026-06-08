@@ -56,5 +56,57 @@
     "sender": "ai",
     "text": "The post titled **_Pros and Cons_** of Being a Happy Emoji has been successfully created! If you need anything else, feel free to ask!",
     "ts": 1780185932941
+  },
+  {
+    "id": 10,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "please make a post about 'how ai automation helps the cold calling work with same emoji picutre",
+    "ts": 1780876778931
+  },
+  {
+    "id": 11,
+    "sender": "ai",
+    "text": "Agent error: Error code: 429 - {'error': {'message': 'Your account is not active, please check your billing details on our website.', 'type': 'billing_not_active', 'param': None, 'code': 'billing_not_active'}}",
+    "ts": 1780876814665
+  },
+  {
+    "id": 12,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "please make a post about 'how ai automation helps the cold calling work with same emoji picutre",
+    "ts": 1780877095456
+  },
+  {
+    "id": 13,
+    "sender": "ai",
+    "text": "Agent error: Error code: 429 - {'error': {'message': 'Your account is not active, please check your billing details on our website.', 'type': 'billing_not_active', 'param': None, 'code': 'billing_not_active'}}",
+    "ts": 1780877117607
+  },
+  {
+    "id": 14,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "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",
+    "ts": 1780877181248
+  },
+  {
+    "id": 15,
+    "sender": "ai",
+    "text": "Agent error: Error code: 429 - {'error': {'message': 'Your account is not active, please check your billing details on our website.', 'type': 'billing_not_active', 'param': None, 'code': 'billing_not_active'}}",
+    "ts": 1780877214117
+  },
+  {
+    "id": 16,
+    "sender": "user",
+    "sender_type": "user",
+    "text": "please make a post about 'how ai automation helps the cold calling work with same emoji picutre",
+    "ts": 1780877219778
+  },
+  {
+    "id": 17,
+    "sender": "ai",
+    "text": "Agent error: Error code: 429 - {'error': {'message': 'Your account is not active, please check your billing details on our website.', 'type': 'billing_not_active', 'param': None, 'code': 'billing_not_active'}}",
+    "ts": 1780877239060
   }
 ]

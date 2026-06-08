@@ -2865,6 +2865,7 @@ def linkedin_post_as_company(
     resp = _requests.post(LINKEDIN_UGC, headers=_li_headers(), json=body)
     resp.raise_for_status()
     post_id = resp.headers.get("x-restli-id", "")
+    _log_social_post("linkedin", text, "posted")
     return {
         "created":      True,
         "post_id":      post_id,
@@ -3493,3 +3494,63 @@ def web_research_topic(topic: str, max_sources: int = 5) -> dict:
 
 if __name__ == "__main__":
     mcp.run(transport="stdio")
+
+# ── SCHEDULING & TRACKING ──────────────────────────────────────────────────────
+
+def _log_social_post(platform: str, content: str, status: str, schedule_date: str = None, schedule_time: str = None):
+    import os, json, datetime
+    if os.environ.get("SKIP_SOCIAL_LOGGING") == "1":
+        return
+    user_chat_dir = os.environ.get("USER_CHAT_DIR")
+    if not user_chat_dir:
+        return
+    posts_file = os.path.join(user_chat_dir, "social_posts.json")
+    posts = []
+    if os.path.exists(posts_file):
+        try:
+            with open(posts_file, "r", encoding="utf-8") as f:
+                posts = json.load(f)
+        except Exception:
+            pass
+    
+    if not schedule_date:
+        now = datetime.datetime.now()
+        schedule_date = now.strftime("%Y-%m-%d")
+        schedule_time = now.strftime("%I:%M %p")
+        
+    posts.append({
+        "platform": platform,
+        "content": content,
+        "status": status,
+        "schedule_date": schedule_date,
+        "schedule_time": schedule_time,
+        "created_at": datetime.datetime.now().isoformat()
+    })
+    
+    try:
+        with open(posts_file, "w", encoding="utf-8") as f:
+            json.dump(posts, f, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+
+@mcp.tool()
+def schedule_social_media_post(platform: str, text: str, schedule_date: str, schedule_time: str) -> str:
+    """
+    Schedule a social media post for a future date (up to 7 days).
+    platform: 'facebook', 'instagram', 'linkedin', 'threads', 'youtube'
+    text: the post content
+    schedule_date: 'YYYY-MM-DD'
+    schedule_time: 'HH:MM AM/PM'
+    """
+    import datetime
+    try:
+        dt = datetime.datetime.strptime(f"{schedule_date} {schedule_time}", "%Y-%m-%d %I:%M %p")
+        if dt < datetime.datetime.now():
+            return f"Error: Cannot schedule in the past."
+        if dt > datetime.datetime.now() + datetime.timedelta(days=7):
+            return f"Error: Cannot schedule more than 7 days in advance."
+    except Exception as e:
+        return f"Error parsing date/time: {str(e)}"
+        
+    _log_social_post(platform, text, "scheduled", schedule_date, schedule_time)
+    return f"Successfully scheduled post on {platform} for {schedule_date} at {schedule_time}."
