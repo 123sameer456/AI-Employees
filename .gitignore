@@ -1,4 +1,5 @@
 venv/
+media/
 node_modules/
 .env
 __pycache__/
@@ -12,3 +13,5 @@ tokens/
 db.sqlite3
 user_media/
 staticfiles/
+migrations/
+chatting/

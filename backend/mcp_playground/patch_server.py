@@ -1,7 +1,7 @@
 import os
 import re
 
-SERVER_PY = r"c:\Users\Sameer Khanzada\Documents\GitHub\AI-Employees\backend\mcp_playground\server.py"
+SERVER_PY = r"AI-Employees\backend\mcp_playground\server.py"
 
 with open(SERVER_PY, "r", encoding="utf-8") as f:
     content = f.read()
